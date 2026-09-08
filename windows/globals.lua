@@ -13,7 +13,7 @@ local function Utils()
     self.lightBrightness = 0.1
     --Interpolated like lightBrightness but is not dependant on sun angle
     self.lightSwitchMod = 0
-    self.lightSwitchModLerp = .05
+    self.lightSwitchModLerp = .1
 
     ---Class for drawing gauges
     local function Draw()
@@ -360,7 +360,8 @@ local function Utils()
         local sunAngle = ac.getSunAngle()
         ac.debug("Sun Angle", sunAngle)
 
-        local sunBrightnessMod = math.clamp(1 - (sunAngle / 100), 0, .25) / .25
+        local modifierWindow = .2
+        local sunBrightnessMod = math.clamp(1 - (sunAngle / 96.5), 0, modifierWindow) / modifierWindow
         ac.debug("Sun Angle modifier", sunBrightnessMod)
 
         if FocusedCar.headlightsActive or FocusedCar.highBeams then

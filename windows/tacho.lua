@@ -24,7 +24,8 @@ local function Tacho()
 
     self.settings = {
         radius = 100,
-        backgroundColor = rgbm(0, 0, 0, .125),
+        backgroundColor = rgbm(0, 0, 0, .25),
+        frostedBackground = false,
         valueRange = {
             begin = 90,
             span = 270
@@ -44,7 +45,7 @@ local function Tacho()
             },
             highlight = {
                 enabled = true,
-                color = rgbm(.5, .25, .75, 1),
+                color = rgbm(.5, .25, .8, 1),
                 offset = -3,
                 width = 3
             },
@@ -52,7 +53,7 @@ local function Tacho()
                 enabled = true,
                 width = 32,
                 assetScale = 5.12,
-                color = rgbm(.5, .25, .75, .5)
+                color = rgbm(.5, .25, .75, .75)
             }
         },
         redline = {
@@ -77,6 +78,20 @@ local function Tacho()
             color = rgbm(.9, .9, .9, 1),
             size = 14,
             offset = 16
+        },
+        boost = {
+            enabled = true,
+            begin = 158.5,
+            span = 45,
+            offset = 10,
+            width = 4
+        },
+        fuel = {
+            enabled = true,
+            begin = -45,
+            span = -45,
+            offset = 10,
+            width = 3
         }
     }
 
@@ -151,10 +166,14 @@ local function Tacho()
         )
     end
 
-    local function UpdateRevNumsCanvas()
-        if self.revNumbersCanvas == nil then
+    ---comment
+    ---@param updateSize? boolean
+    local function UpdateRevNumsCanvas(updateSize)
+        if updateSize == nil then updateSize = false end
+        if self.revNumbersCanvas == nil or updateSize then
             self.revNumbersCanvas = ui.ExtraCanvas(windowSize * self.revNumbersCanvasScale)
         end
+        self.revNumbersCanvas:clear()
         self.revNumbersCanvas:update(function(dt)
             ui.pushDWriteFont(
                 ui.DWriteFont("Comfortaa Light", "assets/fonts/Comfortaa-VariableFont_wght.ttf")
@@ -354,9 +373,9 @@ local function Tacho()
 
     local function DrawBoost()
         if FocusedCar.turboCount < 1 then return end
-        local boostBegin = -90 + 45 / 2
-        local boostSpan = -45
-        local radius = (self.settings.radius + 10) * startupStages[1]
+        local boostBegin = self.settings.boost.begin
+        local boostSpan = self.settings.boost.span
+        local radius = (self.settings.radius + self.settings.boost.offset) * startupStages[1]
 
         local currentBoost = FocusedCar.turboBoost
         if currentBoost > maxBoost then maxBoost = currentBoost end
@@ -372,7 +391,7 @@ local function Tacho()
             boostSpan * startupStages[4],
             radius,
             { 0, 0 },
-            self.settings.value.background.width,
+            self.settings.boost.width,
             self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
         )
 
@@ -383,16 +402,16 @@ local function Tacho()
             boostSpan * boostRatio * startupStages[4],
             radius,
             { 0, 0 },
-            self.settings.value.width,
+            self.settings.boost.width,
             self.settings.value.color * math.clamp(Globals.lightBrightness, .25, 1) *
             rgbm(1, 1, 1, startupStages[3])
         )
     end
 
     local function DrawFuel()
-        local fuelBegin = 45 / 2
-        local fuelSpan = 45
-        local radius = (self.settings.radius) * startupStages[1]
+        local fuelBegin = self.settings.fuel.begin
+        local fuelSpan = self.settings.fuel.span
+        local radius = (self.settings.radius + self.settings.fuel.offset) * startupStages[1]
         local fuelRatio = FocusedCar.fuel / FocusedCar.maxFuel
 
         -- Background
@@ -402,7 +421,7 @@ local function Tacho()
             fuelSpan * startupStages[4],
             radius,
             { 0, 0 },
-            self.settings.value.background.width,
+            self.settings.fuel.width,
             self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
         )
 
@@ -417,7 +436,7 @@ local function Tacho()
             fuelSpan * fuelRatio * startupStages[4],
             radius,
             { 0, 0 },
-            self.settings.value.width,
+            self.settings.fuel.width,
             fuelColor * math.clamp(Globals.lightBrightness, .25, 1) *
             rgbm(1, 1, 1, startupStages[3])
         )
@@ -436,8 +455,12 @@ local function Tacho()
         DrawSpeedAndGear()
         -- DrawMileage()
 
-        DrawBoost()
-        DrawFuel()
+        if self.settings.boost.enabled then
+            DrawBoost()
+        end
+        if self.settings.fuel.enabled then
+            DrawFuel()
+        end
 
         -- Range background
         if self.settings.value.background.enabled then
@@ -459,17 +482,19 @@ local function Tacho()
         local hardRedlineOffset = self.settings.redline.hard.offset * Globals.lightSwitchMod
 
         -- hard redline
-        draw.DrawArc(
-            windowCenter,
-            self.settings.valueRange.begin + self.settings.valueRange.span,
-            -self.settings.valueRange.span * ((maxValue - FocusedCar.rpmLimiter) / maxValue) *
-            startupStages[4],
-            self.settings.radius + self.settings.redline.hard.width / 2 + hardRedlineOffset,
-            { self.settings.redline.hard.pinLengths[1] * startupStages[4], self.settings.redline.hard.pinLengths[2] *
-            startupStages[5] },
-            self.settings.redline.hard.width,
-            self.settings.redline.hard.color * rgbm(1, 1, 1, Globals.lightBrightness * startupStages[3])
-        )
+        if self.settings.redline.hard.enabled then
+            draw.DrawArc(
+                windowCenter,
+                self.settings.valueRange.begin + self.settings.valueRange.span,
+                -self.settings.valueRange.span * ((maxValue - FocusedCar.rpmLimiter) / maxValue) *
+                startupStages[4],
+                self.settings.radius + self.settings.redline.hard.width / 2 + hardRedlineOffset,
+                { self.settings.redline.hard.pinLengths[1] * startupStages[4], self.settings.redline.hard.pinLengths[2] *
+                startupStages[5] },
+                self.settings.redline.hard.width,
+                self.settings.redline.hard.color * rgbm(1, 1, 1, Globals.lightBrightness * startupStages[3])
+            )
+        end
 
         -- Soft redline
         if self.settings.redline.soft.enabled then
@@ -526,11 +551,13 @@ local function Tacho()
             UpdateRevNumsCanvas()
         end
 
-        ui.beginPremultipliedAlphaTexture()
-        ui.beginTextureShade(self.revNumbersCanvas)
-        ui.drawRectFilled(0, windowSize, rgbm(1, 1, 1, 1) * startupStages[3] * Globals.lightBrightness)
-        ui.endTextureShade(0, windowSize)
-        ui.endPremultipliedAlphaTexture()
+        if self.settings.revNumbers.enabled then
+            ui.beginPremultipliedAlphaTexture()
+            ui.beginTextureShade(self.revNumbersCanvas)
+            ui.drawRectFilled(0, windowSize, self.settings.revNumbers.color * startupStages[3] * Globals.lightBrightness)
+            ui.endTextureShade(0, windowSize)
+            ui.endPremultipliedAlphaTexture()
+        end
 
         if self.settings.value.highlight.enabled then
             local highlightColor = rgbm(
@@ -593,7 +620,7 @@ local function Tacho()
             Globals.draw.startup.startupModifiers[5]
         }
 
-        ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
+        --ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
         updateValues(dt)
 
         if ui.windowHovered() then
@@ -613,19 +640,20 @@ local function Tacho()
 
         ac.setWindowSizeConstraints(
             "tacho",
-            self.settings.radius * 2 + 50,
-            self.settings.radius * 2 + 50
+            self.settings.radius * 3,
+            self.settings.radius * 3
         )
     end
 
     function self.settingsWindow(dt)
         ui.tabBar("tachoSettings", function()
             ui.tabItem("General", function()
-                self.settings.radius = ui.slider("##radius", self.settings.radius, 64, 256, 'Radius: %.0fpx')
-
-                ui.newLine()
-
                 local changed = false
+                self.settings.radius = ui.slider("##radius", self.settings.radius, 64, 256, 'Radius: %.0fpx')
+                if ui.itemEdited() then
+                    UpdateRevNumsCanvas(true)
+                end
+                ui.newLine()
                 self.settings.valueRange.begin = ui.slider("##from", self.settings.valueRange.begin, -180, 180,
                     'From: %.0fdeg')
                 if ui.itemEdited() then
@@ -648,6 +676,10 @@ local function Tacho()
                         ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
                 ui.sameLine()
                 ui.text("Background color (click)")
+                -- if ui.checkbox("Frosted background", self.settings.frostedBackground) then
+                --     self.settings.frostedBackground = not self.settings.frostedBackground
+                --     ac.restartApp()
+                -- end
             end)
             ui.tabItem("Current value", function()
                 ui.tabBar("tachoValue", function()
@@ -750,8 +782,127 @@ local function Tacho()
                         ui.colorButton("Color", self.settings.value.gradient.color,
                             bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
                                 ui.ColorPickerFlags.Float))
+                        if ui.itemEdited() then
+                            self.gradientCanvas = draw.RadialGradient(
+                                self.settings.radius,
+                                self.settings.value.gradient.width,
+                                self.settings.value.gradient.color.mult,
+                                "Tacho Gradient",
+                                self.settings.value.gradient.assetScale
+                            )
+                        end
                         ui.sameLine()
                         ui.text("Color (click)")
+                    end)
+                end)
+            end)
+            ui.tabItem("Redline", function()
+                ui.tabBar("RedlineSettings", function()
+                    ui.tabItem("Soft", function()
+                        if ui.checkbox("Enabled", self.settings.redline.soft.enabled) then
+                            self.settings.redline.soft.enabled = not self.settings.redline.soft.enabled
+                        end
+                        if not self.settings.redline.soft.enabled then return end
+                        ui.colorButton("Color", self.settings.redline.soft.color,
+                            bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                        ui.sameLine()
+                        ui.text("Color (click)")
+                        ui.treeNode("Pins",
+                            function()
+                                self.settings.redline.soft.pinLengths[1] = ui.slider("##pin1",
+                                    self.settings.redline.soft.pinLengths[1],
+                                    -self.settings.radius, self.settings.radius,
+                                    'Begin pin: %.0fpx')
+                                self.settings.redline.soft.pinLengths[2] = ui.slider("##pin2",
+                                    self.settings.redline.soft.pinLengths[2],
+                                    -self.settings.radius, self.settings.radius,
+                                    'End pin: %.0fpx')
+                            end)
+                        self.settings.redline.soft.width = ui.slider("##width", self.settings.redline.soft.width, 1,
+                            16,
+                            'Width: %.0fpx')
+                        self.settings.redline.soft.offset = ui.slider("##offset", self.settings.redline.soft.offset,
+                            -self.settings.radius, self.settings.radius,
+                            'Offset: %.0fpx')
+                    end)
+                    ui.tabItem("Hard", function()
+                        if ui.checkbox("Enabled", self.settings.redline.hard.enabled) then
+                            self.settings.redline.hard.enabled = not self.settings.redline.hard.enabled
+                        end
+                        if not self.settings.redline.hard.enabled then return end
+                        ui.colorButton("Color", self.settings.redline.hard.color,
+                            bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                        ui.sameLine()
+                        ui.text("Color (click)")
+                        ui.treeNode("Pins",
+                            function()
+                                self.settings.redline.hard.pinLengths[1] = ui.slider("##pin1",
+                                    self.settings.redline.hard.pinLengths[1],
+                                    -self.settings.radius, self.settings.radius,
+                                    'Begin pin: %.0fpx')
+                                self.settings.redline.hard.pinLengths[2] = ui.slider("##pin2",
+                                    self.settings.redline.hard.pinLengths[2],
+                                    -self.settings.radius, self.settings.radius,
+                                    'End pin: %.0fpx')
+                            end)
+                        self.settings.redline.hard.width = ui.slider("##width", self.settings.redline.hard.width, 1,
+                            16,
+                            'Width: %.0fpx')
+                        self.settings.redline.hard.offset = ui.slider("##offset", self.settings.redline.hard.offset,
+                            -self.settings.radius, self.settings.radius,
+                            'Offset: %.0fpx')
+                    end)
+                end)
+            end)
+            ui.tabItem("Rev numbers", function()
+                if ui.checkbox("Enabled", self.settings.revNumbers.enabled) then
+                    self.settings.revNumbers.enabled = not self.settings.revNumbers.enabled
+                end
+                ui.colorButton("Color", self.settings.revNumbers.color,
+                    bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                        ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                ui.sameLine()
+                ui.text("Color (click)")
+                self.settings.revNumbers.size = ui.slider("##size", self.settings.revNumbers.size, 1, 48,
+                    'Size: %.0fpx')
+                if ui.itemEdited() then
+                    UpdateRevNumsCanvas()
+                end
+                self.settings.revNumbers.offset = ui.slider("##offset", self.settings.revNumbers.offset, -48, 48,
+                    'Offset: %.0fpx')
+                if ui.itemEdited() then
+                    UpdateRevNumsCanvas()
+                end
+            end)
+            ui.tabItem("Gauges", function()
+                ui.tabBar("AddonGauges", function()
+                    ui.tabItem("Boost", function()
+                        if ui.checkbox("Enabled", self.settings.boost.enabled) then
+                            self.settings.boost.enabled = not self.settings.boost.enabled
+                        end
+                        self.settings.boost.begin = ui.slider("##begin", self.settings.boost.begin, -360, 360,
+                            'Begin: %.0fdeg')
+                        self.settings.boost.span = ui.slider("##span", self.settings.boost.span, -360, 360,
+                            'Span: %.0fdeg')
+                        self.settings.boost.width = ui.slider("##width", self.settings.boost.width, 1, 32,
+                            'Width: %.0fpx')
+                        self.settings.boost.offset = ui.slider("##offset", self.settings.boost.offset, -48, 48,
+                            'Offset: %.0fpx')
+                    end)
+                    ui.tabItem("Fuel", function()
+                        if ui.checkbox("Enabled", self.settings.fuel.enabled) then
+                            self.settings.fuel.enabled = not self.settings.fuel.enabled
+                        end
+                        self.settings.fuel.begin = ui.slider("##begin", self.settings.fuel.begin, -360, 360,
+                            'Begin: %.0fdeg')
+                        self.settings.fuel.span = ui.slider("##span", self.settings.fuel.span, -360, 360,
+                            'Span: %.0fdeg')
+                        self.settings.fuel.width = ui.slider("##width", self.settings.fuel.width, 1, 32,
+                            'Width: %.0fpx')
+                        self.settings.fuel.offset = ui.slider("##offset", self.settings.fuel.offset, -48, 48,
+                            'Offset: %.0fpx')
                     end)
                 end)
             end)

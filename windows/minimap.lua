@@ -128,8 +128,9 @@ local function Minimap()
 
     local function DrawMapFinal()
         local windowCenter = ui.windowSize() / 2
+        local camPos = ac.getCameraPosition()
 
-        local playerMapPos = vec2(FocusedCar.position.x, FocusedCar.position.z) + trackData.offset
+        local playerMapPos = vec2(camPos.x, camPos.z) + trackData.offset
         local trackDrawPos = windowCenter - playerMapPos / trackData.config.SCALE_FACTOR * displayZoom
 
         local camForward = ac.getCameraForward()

@@ -14,6 +14,7 @@ local function Tacho()
     -- Max value for this gauge
     local maxValue = math.ceil(FocusedCar.rpmLimiter / 1000) * 1000
     local maxBoost = 0
+    local minBoost = 0
     -- Max display value
     local gaugeMaxDisplayValue = math.ceil(FocusedCar.rpmLimiter / 1000)
     if FocusedCar.rpmLimiter % 1000 >= 500 or FocusedCar.rpmLimiter % 1000 == 0 then
@@ -27,7 +28,7 @@ local function Tacho()
         backgroundColor = rgbm(0, 0, 0, .25),
         frostedBackground = false,
         valueRange = {
-            begin = 90,
+            begin = 45,
             span = 270
         },
         value = {
@@ -81,15 +82,15 @@ local function Tacho()
         },
         boost = {
             enabled = true,
-            begin = 158.5,
-            span = 45,
-            offset = 10,
+            begin = 45 / 2,
+            span = -45,
+            offset = -2,
             width = 4
         },
         fuel = {
             enabled = true,
-            begin = -45,
-            span = -45,
+            begin = 45,
+            span = 45,
             offset = 10,
             width = 3
         }
@@ -379,10 +380,8 @@ local function Tacho()
 
         local currentBoost = FocusedCar.turboBoost
         if currentBoost > maxBoost then maxBoost = currentBoost end
-        local boostRatio = currentBoost / maxBoost
-
-
-        if maxBoost <= 0.01 then boostRatio = 0 end
+        if currentBoost < minBoost then minBoost = currentBoost end
+        local totalBoostRange = maxBoost + math.abs(minBoost)
 
         -- Background
         draw.DrawArc(
@@ -398,8 +397,8 @@ local function Tacho()
         -- Value Needle
         draw.DrawArc(
             windowCenter,
-            boostBegin,
-            boostSpan * boostRatio * startupStages[4],
+            boostBegin + boostSpan * (math.abs(minBoost) / totalBoostRange),
+            boostSpan * (currentBoost / totalBoostRange) * startupStages[4],
             radius,
             { 0, 0 },
             self.settings.boost.width,
@@ -620,7 +619,7 @@ local function Tacho()
             Globals.draw.startup.startupModifiers[5]
         }
 
-        --ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
+        ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
         updateValues(dt)
 
         if ui.windowHovered() then

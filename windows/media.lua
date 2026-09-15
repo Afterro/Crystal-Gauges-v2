@@ -27,6 +27,7 @@ local function Media()
             ui.endTextureShade(0, windowCenter.y * 2, true)
         end
 
+
         ui.pushDWriteFont(
             "Comfortaa Light:assets/fonts/Comfortaa-VariableFont_wght.ttf;Weight=600;Style=Regular")
         if currentlyPlaying.trackDuration < 0 then

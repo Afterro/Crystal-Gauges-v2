@@ -7,6 +7,7 @@ end
 local function Media()
     local self = {}
 
+
     local windowCenter = vec2()
     local settings = {
         backgroundColor = rgbm(0, 0, 0, .25),
@@ -43,20 +44,28 @@ local function Media()
             return
         end
 
+        -- Media peaks
 
-        -- Progress
-        ui.beginPremultipliedAlphaTexture()
+        -- ui.drawRectFilled(vec2(5, windowCenter.y * 2),
+        --     vec2(windowCenter.y - 5, windowCenter.y * 2 - windowCenter.y * 2 * ac.mediaCurrentPeak().x),
+        --     rgbm(1, 1, 1, .75))
+
+        -- ui.drawRectFilled(vec2(windowCenter.y / 2 * 2 + 5, windowCenter.y * 2),
+        --     vec2(windowCenter.y * 2 - 5, windowCenter.y * 2 - windowCenter.y * 2 * ac.mediaCurrentPeak().y),
+        --     rgbm(1, 1, 1, .75))
+
+        -- Progress gradient
         ui.beginTextureShade(Globals.draw.horizontalGradient)
         ui.drawRectFilled(
             vec2(windowCenter.y * 2, 0),
             windowCenter.y * 2 +
             vec2(
                 (currentlyPlaying.trackPosition / currentlyPlaying.trackDuration) *
-                Globals.draw.startup.startupModifiers[3] *
+                Globals.draw.startup.startupModifiers[4] *
                 ((windowCenter.x * 2 - windowCenter.y * 2)),
                 0
             ),
-            rgbm(.5, .25, .75, .5) * Globals.lightBrightness
+            rgbm(.5, .25, .75, 1) * Globals.lightBrightness
         )
         ui.endTextureShade(
             vec2(windowCenter.y * 2, 0),
@@ -67,7 +76,6 @@ local function Media()
                 0
             )
         )
-        ui.endPremultipliedAlphaTexture()
 
         ui.drawRectFilled(
             windowCenter.y * 2 - vec2(0, 3),
@@ -84,7 +92,7 @@ local function Media()
             windowCenter.y * 2 +
             vec2(
                 (currentlyPlaying.trackPosition / currentlyPlaying.trackDuration) *
-                Globals.draw.startup.startupModifiers[3] *
+                Globals.draw.startup.startupModifiers[4] *
                 (windowCenter.x * 2 - windowCenter.y * 2), 0),
             rgbm(.5, .25, .75, 1) * Globals.lightBrightness
         )
@@ -130,6 +138,8 @@ local function Media()
     end
 
     function self.window(dt)
+        ac.debug("audio peaks", ac.mediaCurrentPeak())
+
         windowCenter = ui.windowSize() / 2
         currentlyPlaying = ac.currentlyPlaying()
 

@@ -216,48 +216,42 @@ local function Utils()
         ---### PERFORMANCE!!!!!!!1!!1111
         ---@param resolution number
         ---@param width number
-        ---@param brightness? number
         ---@param name? string Name for the gradient
         ---@param scale? number
         ---@return ui.ExtraCanvas
         function draw.RadialGradient(
             resolution,
             width,
-            brightness,
             name,
             scale
         )
             if scale == nil then scale = 1 end
             resolution = resolution * scale
-            width = width / 2 * scale
             local gradientCanvas = ui.ExtraCanvas(
                 resolution,
                 1,
                 render.AntialiasingMode.none,
-                render.TextureFormat.R8G8B8A8.UNorm
+                render.TextureFormat.R32G32B32A32.UInt
             )
 
-            if brightness == nil then brightness = 1 end
+            gradientCanvas:updateWithShader({
+                values = {
+                    circleColor = rgbm(1, 1, 1, 1),
+                    innerRadius = .5 - width * scale / resolution / 2,
+                    outerRadius = 0.5
+                },
+                shader = [[
+                float4 main(PS_IN pin) {
+                    float dist = distance(pin.Tex, float2(0.5, 0.5));
+                    float gradientAlpha = smoothstep(innerRadius, outerRadius, dist);
+                    float circleMask = 1.0 - smoothstep(0.5, 0.5, dist);
+                    float finalAlpha = circleColor.a * gradientAlpha * circleMask;
 
-            local center = resolution / 2
+                    return float4(circleColor.rgb * finalAlpha, finalAlpha);
+                }
+            ]]
+            })
 
-            gradientCanvas:update(function()
-                local shades = resolution
-                local shadeWidth = 1 / shades * width
-                local r = resolution / 2
-                local linearity = 3
-                for i = 0, shades, 1 do
-                    local alpha = (1 - i / shades) / linearity * brightness
-                    ui.drawCircle(
-                        center,
-                        r - (i * shadeWidth),
-                        rgbm(1, 1, 1, alpha),
-                        self.numSegments * scale,
-                        shadeWidth
-                    )
-                end
-            end
-            )
             if name ~= nil then
                 gradientCanvas:setName(name ..
                     " (" .. math.round(gradientCanvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
@@ -270,34 +264,37 @@ local function Utils()
         ---
         ---Rendered only once at startup
         ---@param resolution vec2|number
-        ---@param brightness? number
         ---@param name? string Name for the gradient
         ---@return ui.ExtraCanvas
         function draw.HorizontalGradient(
             resolution,
-            brightness,
             name
         )
             local gradientCanvas = ui.ExtraCanvas(
                 resolution,
                 1,
                 render.AntialiasingMode.none,
-                render.TextureFormat.R8G8B8A8.UNorm
+                render.TextureFormat.R32G32B32A32.UInt
             )
-            if brightness == nil then brightness = 1 end
 
-            gradientCanvas:update(function()
-                local segments = self.numSegments
-                local shades = segments
-                for i = 1, shades, 1 do
-                    ui.drawRectFilled(
-                        vec2(0, 1) * resolution * (i / shades),
-                        resolution,
-                        rgbm(1, 1, 1, 1 / shades * brightness)
-                    )
-                end
-            end
-            )
+            gradientCanvas:updateWithShader({
+                values = {
+                    color = rgbm(1, 1, 1, 1),
+                    fadeStart = 0,
+                    fadeEnd = 1
+                },
+                shader = [[
+                float4 main(PS_IN pin) {
+                    float dist = distance(pin.Tex, float2(0.5, 0.5));
+                    float gradientAlpha = smoothstep(fadeStart, fadeEnd, pin.Tex.y);
+                    float mask = smoothstep(fadeStart, fadeEnd, pin.Tex.y);
+                    float finalAlpha = color.a * gradientAlpha * mask;
+
+                    return float4(color.rgb, finalAlpha);
+                }
+            ]]
+            })
+
             if name ~= nil then
                 gradientCanvas:setName(name ..
                     " (" .. math.round(gradientCanvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
@@ -310,12 +307,10 @@ local function Utils()
         ---
         ---Rendered only once at startup
         ---@param resolution vec2|number
-        ---@param brightness? number
         ---@param name? string Name for the gradient
         ---@return ui.ExtraCanvas
         function draw.VerticalGradient(
             resolution,
-            brightness,
             name
         )
             local gradientCanvas = ui.ExtraCanvas(
@@ -324,26 +319,45 @@ local function Utils()
                 render.AntialiasingMode.none,
                 render.TextureFormat.R8G8B8A8.UNorm
             )
-            if brightness == nil then brightness = 1 end
 
-            gradientCanvas:update(function()
-                local segments = self.numSegments
-                local shades = segments
-                for i = 1, shades, 1 do
-                    ui.drawRectFilled(
-                        vec2(1, 0) * resolution * (i / shades),
-                        resolution,
-                        rgbm(1, 1, 1, 1 / shades * brightness)
-                    )
-                end
-            end
-            )
+            gradientCanvas:updateWithShader({
+                values = {
+                    color = rgbm(1, 1, 1, 1),
+                    fadeStart = 0,
+                    fadeEnd = 1
+                },
+                shader = [[
+                float4 main(PS_IN pin) {
+                    float dist = distance(pin.Tex, float2(0.5, 0.5));
+                    float gradientAlpha = smoothstep(fadeStart, fadeEnd, pin.Tex.x);
+                    float mask = smoothstep(fadeStart, fadeEnd, pin.Tex.x);
+                    float finalAlpha = color.a * gradientAlpha * mask;
+
+                    return float4(color.rgb, finalAlpha);
+                }
+            ]]
+            })
             if name ~= nil then
                 gradientCanvas:setName(name ..
                     " (" .. math.round(gradientCanvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
             end
 
             return gradientCanvas
+        end
+
+        ---comment
+        ---@param c1 rgbm
+        ---@param c2 rgbm
+        ---@param mix number
+        ---@return rgbm
+        function draw.LerpToColor(c1, c2, mix)
+            local c3 = rgbm(
+                math.lerp(c1.r, c2.r, mix),
+                math.lerp(c1.g, c2.g, mix),
+                math.lerp(c1.b, c2.b, mix),
+                math.lerp(c1.mult, c2.mult, mix)
+            )
+            return c3
         end
 
         return draw
@@ -351,8 +365,8 @@ local function Utils()
 
     self.draw = Draw()
 
-    self.draw.horizontalGradient = self.draw.HorizontalGradient(512, 1, "Horizontal Gradient")
-    self.draw.verticalGradient = self.draw.VerticalGradient(512, 1, "Vertical Gradient")
+    self.draw.horizontalGradient = self.draw.HorizontalGradient(512, "Horizontal Gradient")
+    self.draw.verticalGradient = self.draw.VerticalGradient(512, "Vertical Gradient")
 
     function self.update(dt)
         self.draw._handleStartup(dt)

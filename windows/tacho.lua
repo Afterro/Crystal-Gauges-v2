@@ -28,7 +28,7 @@ local function Tacho()
         backgroundColor = rgbm(0, 0, 0, .25),
         frostedBackground = false,
         valueRange = {
-            begin = 45,
+            begin = 0,
             span = 270
         },
         value = {
@@ -39,22 +39,23 @@ local function Tacho()
             offset = 0,
             background = {
                 enabled = true,
-                color = rgbm(.25, .25, .25, .5),
+                color = rgbm(0, 0, 0, .25),
                 pinLengths = { 0, 0 },
                 offset = 0,
                 width = 3
             },
             highlight = {
                 enabled = true,
-                color = rgbm(.5, .25, .8, 1),
+                color = rgbm(.45, .2, .7, 1),
                 offset = -3,
                 width = 3
             },
             gradient = {
                 enabled = true,
-                width = 32,
+                offset = -2,
+                width = 48,
                 assetScale = 5.12,
-                color = rgbm(.5, .25, .75, .75)
+                color = rgbm(.5, .25, .75, 1)
             }
         },
         redline = {
@@ -69,30 +70,32 @@ local function Tacho()
             hard = {
                 enabled = true,
                 color = rgbm(.5, 0, 0, 1),
-                pinLengths = { 0, 0 },
+                pinLengths = { 5, 5 },
                 offset = -3,
                 width = 3
             }
         },
         revNumbers = {
             enabled = true,
-            color = rgbm(.9, .9, .9, 1),
+            color = rgbm(1, 1, 1, 1),
             size = 14,
             offset = 16
         },
         boost = {
             enabled = true,
-            begin = 45 / 2,
+            begin = -45 / 2,
             span = -45,
-            offset = -2,
-            width = 4
+            offset = -3 / 2,
+            width = 3,
+            pinLengths = { -3, 0 }
         },
         fuel = {
             enabled = true,
             begin = 45,
             span = 45,
             offset = 10,
-            width = 3
+            width = 3,
+            pinLengths = { -3, 0 }
         }
     }
 
@@ -105,7 +108,6 @@ local function Tacho()
     self.gradientCanvas = draw.RadialGradient(
         self.settings.radius,
         self.settings.value.gradient.width,
-        self.settings.value.gradient.color.mult,
         "Tacho Gradient",
         self.settings.value.gradient.assetScale
     )
@@ -165,6 +167,12 @@ local function Tacho()
             gearTextSize,
             textColor
         )
+
+        local badgeSize = 92
+        ui.drawImage("content/cars/" .. ac.getCarID(FocusedCar.index) .. "/ui/badge.png",
+            windowCenter - badgeSize / 2,
+            windowCenter + badgeSize / 2,
+            rgbm(1, 1, 1, startupStages[2] - startupStages[4]))
     end
 
     ---comment
@@ -199,7 +207,7 @@ local function Tacho()
                     windowCenter * self.revNumbersCanvasScale
 
                 draw.DrawText(pos, stringify(i), self.settings.revNumbers.size * self.revNumbersCanvasScale,
-                    self.settings.revNumbers.color) -- * rgbm(1, 1, 1, startupStages[3] * Globals.lightBrightness)
+                    self.settings.revNumbers.color)
             end
 
             ui.popDWriteFont()
@@ -381,6 +389,7 @@ local function Tacho()
         local currentBoost = FocusedCar.turboBoost
         if currentBoost > maxBoost then maxBoost = currentBoost end
         if currentBoost < minBoost then minBoost = currentBoost end
+        if math.abs(currentBoost) < .00001 then currentBoost = 0 end
         local totalBoostRange = maxBoost + math.abs(minBoost)
 
         -- Background
@@ -394,13 +403,15 @@ local function Tacho()
             self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
         )
 
+        ac.debug("boost", { current = currentBoost, min = minBoost, max = maxBoost })
+
         -- Value Needle
         draw.DrawArc(
             windowCenter,
             boostBegin + boostSpan * (math.abs(minBoost) / totalBoostRange),
             boostSpan * (currentBoost / totalBoostRange) * startupStages[4],
             radius,
-            { 0, 0 },
+            self.settings.boost.pinLengths,
             self.settings.boost.width,
             self.settings.value.color * math.clamp(Globals.lightBrightness, .25, 1) *
             rgbm(1, 1, 1, startupStages[3])
@@ -419,7 +430,7 @@ local function Tacho()
             fuelBegin,
             fuelSpan * startupStages[4],
             radius,
-            { 0, 0 },
+            self.settings.fuel.pinLengths,
             self.settings.fuel.width,
             self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
         )
@@ -434,7 +445,7 @@ local function Tacho()
             fuelBegin,
             fuelSpan * fuelRatio * startupStages[4],
             radius,
-            { 0, 0 },
+            self.settings.fuel.pinLengths,
             self.settings.fuel.width,
             fuelColor * math.clamp(Globals.lightBrightness, .25, 1) *
             rgbm(1, 1, 1, startupStages[3])
@@ -512,12 +523,9 @@ local function Tacho()
             )
         end
 
-        local gradientColor = rgbm(
-            self.settings.value.gradient.color.r + softLimitRatio,
-            self.settings.value.gradient.color.g - softLimitRatio,
-            (self.settings.value.gradient.color.b - softLimitRatio),
-            1
-        ) * startupStages[5] * Globals.lightSwitchMod
+        local gradientColor = draw.LerpToColor(self.settings.value.gradient.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
+            startupStages[5] *
+            Globals.lightSwitchMod
 
         -- Value Gradient
         if self.settings.value.gradient.enabled and Globals.lightSwitchMod > 0.01 then
@@ -527,23 +535,20 @@ local function Tacho()
                 windowCenter,
                 self.settings.valueRange.begin,
                 self.settings.valueRange.span * gaugeValueRatio,
-                self.settings.radius - self.settings.value.gradient.width / 2 +
-                self.settings.value.gradient.width / 2 * (1 - Globals.lightSwitchMod),
+                self.settings.radius / 2 +
+                self.settings.value.gradient.offset,
                 { 0, 0 },
-                self.settings.value.gradient.width -
-                self.settings.value.gradient.width * (1 - Globals.lightSwitchMod),
+                self.settings.radius,
                 gradientColor,
                 false
             )
-            -- ui.drawRectFilled(windowSize.x / 2 - self.settings.radius,
-            --     windowSize.y - (windowSize.y / 2 - self.settings.radius), rgbm(1, 1, 1, 1))
             ui.endTextureShade(
             -- Account for outside padding
                 windowSize.x / 2 - self.settings.radius,
                 windowSize.y - (windowSize.y / 2 - self.settings.radius)
             )
-            -- ui.drawCircleFilled(windowCenter, self.settings.radius, rgbm(1, 1, 1, 0), Globals.numSegments)
             ui.endPremultipliedAlphaTexture()
+            -- ui.drawCircleFilled(windowCenter, self.settings.radius, rgbm(1, 1, 1, 0), Globals.numSegments)
         end
 
         if self.revNumbersCanvas == nil then
@@ -559,12 +564,8 @@ local function Tacho()
         end
 
         if self.settings.value.highlight.enabled then
-            local highlightColor = rgbm(
-                self.settings.value.highlight.color.r + softLimitRatio,
-                self.settings.value.highlight.color.g - softLimitRatio,
-                self.settings.value.highlight.color.b - softLimitRatio,
-                self.settings.value.highlight.color.mult
-            ) * Globals.lightSwitchMod
+            local highlightColor = draw.LerpToColor(self.settings.value.highlight.color, rgbm(.65, 0, 0, 1),
+                softLimitRatio) * Globals.lightSwitchMod
             -- Value Highlight
             draw.DrawArc(
                 windowCenter,
@@ -619,7 +620,11 @@ local function Tacho()
             Globals.draw.startup.startupModifiers[5]
         }
 
-        ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
+        ac.debug("Stages", startupStages)
+
+        if not self.settings.frostedBackground then
+            ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
+        end
         updateValues(dt)
 
         if ui.windowHovered() then
@@ -675,10 +680,9 @@ local function Tacho()
                         ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
                 ui.sameLine()
                 ui.text("Background color (click)")
-                -- if ui.checkbox("Frosted background", self.settings.frostedBackground) then
-                --     self.settings.frostedBackground = not self.settings.frostedBackground
-                --     ac.restartApp()
-                -- end
+                if ui.checkbox("Frosted background", self.settings.frostedBackground) then
+                    self.settings.frostedBackground = not self.settings.frostedBackground
+                end
             end)
             ui.tabItem("Current value", function()
                 ui.tabBar("tachoValue", function()
@@ -772,7 +776,6 @@ local function Tacho()
                             self.gradientCanvas = draw.RadialGradient(
                                 self.settings.radius,
                                 self.settings.value.gradient.width,
-                                self.settings.value.gradient.color.mult,
                                 "Tacho Gradient",
                                 self.settings.value.gradient.assetScale
                             )
@@ -785,7 +788,6 @@ local function Tacho()
                             self.gradientCanvas = draw.RadialGradient(
                                 self.settings.radius,
                                 self.settings.value.gradient.width,
-                                self.settings.value.gradient.color.mult,
                                 "Tacho Gradient",
                                 self.settings.value.gradient.assetScale
                             )

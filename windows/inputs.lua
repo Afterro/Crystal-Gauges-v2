@@ -152,14 +152,21 @@ local function Inputs()
             math.rad(wheelPosIndicatorLen / 2 + steer), 32)
         ui.pathStroke(wheelColor, false, wheelIndicatorThickness)
 
-        local gearNum = math.round(FocusedCar.gear)
-        local gear = stringify(gearNum)
-        if gearNum == 0 then
-            gear = "N"
-        else
-            if gearNum == -1 then gear = "R" end
-        end
-        Globals.draw.DrawText(wheelPos, gear, 12, rgbm(1, 1, 1, 1))
+        -- local gearNum = math.round(FocusedCar.gear)
+        -- local gear = stringify(gearNum)
+        -- if gearNum == 0 then
+        --     gear = "N"
+        -- else
+        --     if gearNum == -1 then gear = "R" end
+        -- end
+
+        ui.pushDWriteFont(
+            "Comfortaa Light:assets/fonts/Comfortaa-VariableFont_wght.ttf;Weight=800;Style=Regular")
+
+        local wheelAngle = math.round(FocusedCar.steer / FocusedCar.steerLock * 100)
+
+        Globals.draw.DrawText(wheelPos, stringify(wheelAngle) .. "%", 10, wheelColor)
+        ui.popDWriteFont()
     end
 
     function self.window(dt)

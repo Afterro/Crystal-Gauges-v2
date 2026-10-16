@@ -23,6 +23,8 @@ local function Inputs()
 
     local throttle = table.new(totalReports, 0)
     local brake = table.new(totalReports, 0)
+    local abs = table.new(totalReports, 0)
+    local tc = table.new(totalReports, 0)
     local clutch = table.new(totalReports, 0)
     local handbrake = table.new(totalReports, 0)
     local ffb = table.new(totalReports, 0)
@@ -37,7 +39,7 @@ local function Inputs()
         end
     end
 
-    ---comment
+    ---Drawy telemetry lines
     ---@param values any
     ---@param p1 any
     ---@param p2 any
@@ -55,6 +57,27 @@ local function Inputs()
             ui.pathLineTo(p1 + p2 * pathPos + vec2(1, 0))
         end
         ui.pathStroke(color, false, self.settings.strokeWidth)
+    end
+
+    ---comment
+    ---@param values table
+    ---@param referenceValues table
+    ---@param p1 vec2
+    ---@param p2 vec2
+    ---@param color rgbm
+    ---@param inverse? boolean
+    local function DrawTelemetryDots(values, referenceValues, p1, p2, color, inverse)
+        if inverse == nil then
+            inverse = false
+        end
+        local pathPos = vec2()
+        for curr = 1, table.nkeys(values) do
+            local value = values[curr]
+            if value == false then goto continue end
+            pathPos:set(curr / totalReports, 1 - referenceValues[curr])
+            ui.drawCircleFilled(p1 + p2 * pathPos + vec2(1, 0), self.settings.strokeWidth / 2, color)
+            ::continue::
+        end
     end
 
     local function DrawPedalInput(value, p1, size, fullPressedHeight, color)
@@ -87,15 +110,19 @@ local function Inputs()
         end
 
         DrawTelemetry(throttle, p1, p2, rgbm.colors.lime)
+        DrawTelemetryDots(tc, throttle, p1, p2, rgbm(1, .25, 0, 1))
         DrawTelemetry(clutch, p1, p2, rgbm.colors.cyan, true)
         DrawTelemetry(handbrake, p1, p2, rgbm.colors.yellow)
         DrawTelemetry(brake, p1, p2, rgbm.colors.red)
-        -- drawPedalGraph(ffb, p1, p2, rgbm.colors.gray)
+        DrawTelemetryDots(abs, brake, p1, p2, rgbm(1, 1, 0, 1))
+        -- DrawTelemetry(ffb, p1, p2, rgbm.colors.gray)
 
         local pedalWidth = 8
         local fullPressedHeight = 3
         local offset = 1
         local pedalPos = vec2(windowCenter.x * 2 - self.settings.inputsWidth + padding + offset, padding)
+
+
         DrawPedalInput(
             1 - FocusedCar.clutch,
             pedalPos,
@@ -103,19 +130,24 @@ local function Inputs()
             fullPressedHeight,
             rgbm.colors.cyan
         )
+
+        local brakeColor = rgbm.colors.red
+        if FocusedCar.absInAction then brakeColor = rgbm.colors.yellow end
         DrawPedalInput(
             FocusedCar.brake,
             pedalPos + vec2(pedalWidth + offset, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
-            rgbm.colors.red
+            brakeColor
         )
+        local gasColor = rgbm.colors.lime
+        if FocusedCar.tractionControlInAction then gasColor = rgbm.colors.yellow end
         DrawPedalInput(
             FocusedCar.gas,
             pedalPos + vec2(pedalWidth * 2 + offset * 2, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
-            rgbm.colors.lime
+            gasColor
         )
         DrawPedalInput(
             FocusedCar.handbrake,
@@ -176,15 +208,31 @@ local function Inputs()
         -- Time to report inputs
         if sinceLastReportMs >= 1 / framerate then
             throttle[#throttle + 1] = FocusedCar.gas
+
+            if FocusedCar.tractionControlInAction then
+                tc[#tc + 1] = true
+            else
+                tc[#tc + 1] = false
+            end
+
             brake[#brake + 1] = FocusedCar.brake
             clutch[#clutch + 1] = FocusedCar.clutch
+
+            if FocusedCar.absInAction then
+                abs[#abs + 1] = true
+            else
+                abs[#abs + 1] = false
+            end
+
             handbrake[#handbrake + 1] = FocusedCar.handbrake
             ffb[#ffb + 1] = FocusedCar.ffbFinal
             sinceLastReportMs = 0
         end
 
         cleanUpTelemetry(throttle)
+        cleanUpTelemetry(tc)
         cleanUpTelemetry(brake)
+        cleanUpTelemetry(abs)
         cleanUpTelemetry(clutch)
         cleanUpTelemetry(handbrake)
         cleanUpTelemetry(ffb)

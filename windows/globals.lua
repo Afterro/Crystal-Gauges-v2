@@ -7,6 +7,9 @@ local function Utils()
     ---@type ac.StateCar?
     FocusedCar = ac.getCar(Sim.focusedCar)
 
+    ---@type ac.StateCarPhysics?
+    FocusedCarPhysics = ac.getCarPhysics(Sim.focusedCar)
+
     self.numSegments = 64
 
     --Sun angle dependant modifier

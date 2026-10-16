@@ -452,6 +452,34 @@ local function Tacho()
         )
     end
 
+    local function RevMatchPoints()
+        local displayRange = 2500
+
+        local pos = vec2()
+        local perfectRPM = 0
+
+        for i = 0, FocusedCar.gearCount - 1, 1 do
+            pos = vec2()
+
+            perfectRPM = (FocusedCar.poweredWheelsSpeed * FocusedCarPhysics.gearRatios[i + 2] * FocusedCarPhysics.finalRatio * 1000) /
+                (math.pi * FocusedCar.wheels[0].tyreRadius * 2 * 60)
+
+            if FocusedCar.engagedGear == i + 1 and FocusedCar.clutch > .25 and math.abs(currentRPM - perfectRPM) < 250 then goto continue end
+            if math.abs(currentRPM - perfectRPM) > displayRange then goto continue end
+            if perfectRPM > FocusedCar.rpmLimiter then goto continue end
+
+            pos = windowCenter +
+                draw.GetPosRadial(
+                    self.settings.valueRange.begin -
+                    self.settings.valueRange.span * (perfectRPM / (gaugeMaxDisplayValue * 1000)),
+                    self.settings.radius)
+            ui.drawCircleFilled(pos, 3,
+                rgbm(1, 1, 1, 1 - math.clamp(math.abs(currentRPM - perfectRPM), 0, displayRange) / displayRange) *
+                (1 - FocusedCar.clutch) * Globals.lightSwitchMod)
+            ::continue::
+        end
+    end
+
     local function DrawGauge()
         draw.RoundBackground(
             windowCenter,
@@ -598,6 +626,8 @@ local function Tacho()
 
 
         ui.popDWriteFont()
+
+        RevMatchPoints()
     end
 
     local function updateValues(dt)

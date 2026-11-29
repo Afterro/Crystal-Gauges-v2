@@ -486,32 +486,6 @@ local function Tacho()
     end
 
     local function DrawStylizedNeedle()
-        -- Value Gradient
-        if self.settings.value.gradient.enabled and Globals.lightSwitchMod > 0.01 then
-            local gradientColor = draw.LerpToColor(self.settings.value.gradient.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
-                startupStages[5] *
-                Globals.lightSwitchMod
-
-            ui.beginPremultipliedAlphaTexture()
-            ui.beginTextureShade(self.gradientCanvas)
-            draw.DrawArc(
-                windowCenter,
-                self.settings.valueRange.begin,
-                self.settings.valueRange.span * gaugeValueRatio,
-                (self.settings.radius - self.settings.value.gradient.offset) / 2,
-                { 0, 0 },
-                self.settings.radius - self.settings.value.gradient.offset,
-                gradientColor,
-                false
-            )
-            ui.endTextureShade(
-            -- Account for outside padding
-                windowSize.x / 2 - self.settings.radius + self.settings.value.gradient.offset,
-                windowSize.y - (windowSize.y / 2 - self.settings.radius + self.settings.value.gradient.offset)
-            )
-            ui.endPremultipliedAlphaTexture()
-        end
-
         if self.settings.value.highlight.enabled then
             local highlightColor = draw.LerpToColor(self.settings.value.highlight.color, rgbm(.65, 0, 0, 1),
                 softLimitRatio) * Globals.lightSwitchMod
@@ -641,6 +615,32 @@ local function Tacho()
                 self.settings.redline.soft.width,
                 self.settings.redline.soft.color * rgbm(1, 1, 1, Globals.lightSwitchMod * startupStages[3])
             )
+        end
+
+        -- Value Gradient
+        if not self.settings.classicLook and self.settings.value.gradient.enabled and Globals.lightSwitchMod > 0.01 then
+            local gradientColor = draw.LerpToColor(self.settings.value.gradient.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
+                startupStages[5] *
+                Globals.lightSwitchMod
+
+            ui.beginPremultipliedAlphaTexture()
+            ui.beginTextureShade(self.gradientCanvas)
+            draw.DrawArc(
+                windowCenter,
+                self.settings.valueRange.begin,
+                self.settings.valueRange.span * gaugeValueRatio,
+                (self.settings.radius - self.settings.value.gradient.offset) / 2,
+                { 0, 0 },
+                self.settings.radius - self.settings.value.gradient.offset,
+                gradientColor,
+                false
+            )
+            ui.endTextureShade(
+            -- Account for outside padding
+                windowSize.x / 2 - self.settings.radius + self.settings.value.gradient.offset,
+                windowSize.y - (windowSize.y / 2 - self.settings.radius + self.settings.value.gradient.offset)
+            )
+            ui.endPremultipliedAlphaTexture()
         end
 
         if self.revNumbersCanvas == nil then

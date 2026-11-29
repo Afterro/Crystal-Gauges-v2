@@ -27,6 +27,8 @@ local function Tacho()
         radius = 100,
         backgroundColor = rgbm(0, 0, 0, .25),
         frostedBackground = false,
+        classicLook = false,
+        revMatchPoints = true,
         valueRange = {
             begin = 0,
             span = 270
@@ -52,7 +54,7 @@ local function Tacho()
             },
             gradient = {
                 enabled = true,
-                offset = -2,
+                offset = 2,
                 width = 48,
                 assetScale = 5.12,
                 color = rgbm(.5, .25, .75, 1)
@@ -61,7 +63,7 @@ local function Tacho()
         redline = {
             soft = {
                 enabled = true,
-                rpms = 1000,
+                rpms = 750,
                 color = rgbm(.75, 0, 0, 1),
                 pinLengths = { 5, 0 },
                 offset = 0,
@@ -453,7 +455,10 @@ local function Tacho()
     end
 
     local function RevMatchPoints()
-        local displayRange = 2500
+        if not self.settings.revMatchPoints then
+            return
+        end
+        local displayRange = 5000
 
         local pos = vec2()
         local perfectRPM = 0
@@ -470,7 +475,7 @@ local function Tacho()
 
             pos = windowCenter +
                 draw.GetPosRadial(
-                    self.settings.valueRange.begin -
+                    -self.settings.valueRange.begin -
                     self.settings.valueRange.span * (perfectRPM / (gaugeMaxDisplayValue * 1000)),
                     self.settings.radius)
             ui.drawCircleFilled(pos, 3,
@@ -478,6 +483,92 @@ local function Tacho()
                 (1 - FocusedCar.clutch) * Globals.lightSwitchMod)
             ::continue::
         end
+    end
+
+    local function DrawStylizedNeedle()
+        -- Value Gradient
+        if self.settings.value.gradient.enabled and Globals.lightSwitchMod > 0.01 then
+            local gradientColor = draw.LerpToColor(self.settings.value.gradient.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
+                startupStages[5] *
+                Globals.lightSwitchMod
+
+            ui.beginPremultipliedAlphaTexture()
+            ui.beginTextureShade(self.gradientCanvas)
+            draw.DrawArc(
+                windowCenter,
+                self.settings.valueRange.begin,
+                self.settings.valueRange.span * gaugeValueRatio,
+                (self.settings.radius - self.settings.value.gradient.offset) / 2,
+                { 0, 0 },
+                self.settings.radius - self.settings.value.gradient.offset,
+                gradientColor,
+                false
+            )
+            ui.endTextureShade(
+            -- Account for outside padding
+                windowSize.x / 2 - self.settings.radius + self.settings.value.gradient.offset,
+                windowSize.y - (windowSize.y / 2 - self.settings.radius + self.settings.value.gradient.offset)
+            )
+            ui.endPremultipliedAlphaTexture()
+        end
+
+        if self.settings.value.highlight.enabled then
+            local highlightColor = draw.LerpToColor(self.settings.value.highlight.color, rgbm(.65, 0, 0, 1),
+                softLimitRatio) * Globals.lightSwitchMod
+            -- Value Highlight
+            draw.DrawArc(
+                windowCenter,
+                self.settings.valueRange.begin,
+                self.settings.valueRange.span * gaugeValueRatio * startupStages[4],
+                self.settings.radius + self.settings.value.highlight.width / 2 +
+                self.settings.value.highlight.offset * Globals.lightSwitchMod,
+                { 0, 0 },
+                self.settings.value.highlight.width,
+                highlightColor,
+                false
+            )
+        end
+
+        if self.settings.value.enabled then
+            -- Value Needle
+            draw.DrawArc(
+                windowCenter,
+                self.settings.valueRange.begin,
+                self.settings.valueRange.span * gaugeValueRatio * startupStages[4],
+                self.settings.radius + self.settings.value.width / 2 + self.settings.value.offset,
+                { self.settings.value.pinLengths[1] * startupStages[4] *
+                Globals.lightSwitchMod, self.settings.value.pinLengths[2] * startupStages[4] *
+                Globals.lightSwitchMod },
+                self.settings.value.width,
+                self.settings.value.color * math.clamp(Globals.lightBrightness, .75, 1) *
+                rgbm(1, 1, 1, startupStages[3])
+            )
+        end
+    end
+
+    local function DrawClassicNeedle()
+        if not self.settings.value.enabled then
+            return
+        end
+
+        local color = draw.LerpToColor(self.settings.value.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
+            startupStages[5] *
+            Globals.lightSwitchMod
+
+        ui.beginPremultipliedAlphaTexture()
+        ui.beginTextureShade(self.gradientCanvas)
+
+        ui.pathLineTo(
+            windowCenter
+        )
+        ui.pathLineTo(
+            windowCenter +
+            draw.GetPosRadial(-self.settings.valueRange.begin - self.settings.valueRange.span * gaugeValueRatio,
+                (self.settings.radius + self.settings.value.offset) * Globals.lightSwitchMod)
+        )
+        ui.pathStroke(color, false, self.settings.value.width)
+        ui.endTextureShade(windowCenter - self.settings.radius, windowCenter + self.settings.radius)
+        ui.endPremultipliedAlphaTexture()
     end
 
     local function DrawGauge()
@@ -506,7 +597,8 @@ local function Tacho()
                 windowCenter,
                 self.settings.valueRange.begin,
                 self.settings.valueRange.span * startupStages[2],
-                (self.settings.radius + self.settings.value.background.width / 2) * startupStages[1],
+                (self.settings.radius + self.settings.value.background.offset + self.settings.value.background.width / 2) *
+                startupStages[1],
                 { self.settings.value.background.pinLengths[1] * startupStages[1], self.settings.value.background
                 .pinLengths
                 [2] *
@@ -551,34 +643,6 @@ local function Tacho()
             )
         end
 
-        local gradientColor = draw.LerpToColor(self.settings.value.gradient.color, rgbm(.85, 0, 0, 1), softLimitRatio) *
-            startupStages[5] *
-            Globals.lightSwitchMod
-
-        -- Value Gradient
-        if self.settings.value.gradient.enabled and Globals.lightSwitchMod > 0.01 then
-            ui.beginPremultipliedAlphaTexture()
-            ui.beginTextureShade(self.gradientCanvas)
-            draw.DrawArc(
-                windowCenter,
-                self.settings.valueRange.begin,
-                self.settings.valueRange.span * gaugeValueRatio,
-                self.settings.radius / 2 +
-                self.settings.value.gradient.offset,
-                { 0, 0 },
-                self.settings.radius,
-                gradientColor,
-                false
-            )
-            ui.endTextureShade(
-            -- Account for outside padding
-                windowSize.x / 2 - self.settings.radius,
-                windowSize.y - (windowSize.y / 2 - self.settings.radius)
-            )
-            ui.endPremultipliedAlphaTexture()
-            -- ui.drawCircleFilled(windowCenter, self.settings.radius, rgbm(1, 1, 1, 0), Globals.numSegments)
-        end
-
         if self.revNumbersCanvas == nil then
             UpdateRevNumsCanvas()
         end
@@ -591,37 +655,10 @@ local function Tacho()
             ui.endPremultipliedAlphaTexture()
         end
 
-        if self.settings.value.highlight.enabled then
-            local highlightColor = draw.LerpToColor(self.settings.value.highlight.color, rgbm(.65, 0, 0, 1),
-                softLimitRatio) * Globals.lightSwitchMod
-            -- Value Highlight
-            draw.DrawArc(
-                windowCenter,
-                self.settings.valueRange.begin,
-                self.settings.valueRange.span * gaugeValueRatio * startupStages[4],
-                self.settings.radius + self.settings.value.highlight.width / 2 +
-                self.settings.value.highlight.offset * Globals.lightSwitchMod,
-                { 0, 0 },
-                self.settings.value.highlight.width,
-                highlightColor,
-                false
-            )
-        end
-
-        if self.settings.value.enabled then
-            -- Value Needle
-            draw.DrawArc(
-                windowCenter,
-                self.settings.valueRange.begin,
-                self.settings.valueRange.span * gaugeValueRatio * startupStages[4],
-                self.settings.radius + self.settings.value.width / 2 + self.settings.value.offset,
-                { self.settings.value.pinLengths[1] * startupStages[4] *
-                Globals.lightSwitchMod, self.settings.value.pinLengths[2] * startupStages[4] *
-                Globals.lightSwitchMod },
-                self.settings.value.width,
-                self.settings.value.color * math.clamp(Globals.lightBrightness, .75, 1) *
-                rgbm(1, 1, 1, startupStages[3])
-            )
+        if self.settings.classicLook then
+            DrawClassicNeedle()
+        else
+            DrawStylizedNeedle()
         end
 
 
@@ -713,6 +750,22 @@ local function Tacho()
                 if ui.checkbox("Frosted background", self.settings.frostedBackground) then
                     self.settings.frostedBackground = not self.settings.frostedBackground
                 end
+                if ui.checkbox("Classic look", self.settings.classicLook) then
+                    self.settings.classicLook = not self.settings.classicLook
+                end
+                if (ui.itemHovered()) then
+                    ui.tooltip(function()
+                        ui.text("Very much work in progress")
+                    end)
+                end
+                if ui.checkbox("Rev match points", self.settings.revMatchPoints) then
+                    self.settings.revMatchPoints = not self.settings.revMatchPoints
+                end
+                if (ui.itemHovered()) then
+                    ui.tooltip(function()
+                        ui.text("Customization in future updates ()")
+                    end)
+                end
             end)
             ui.tabItem("Current value", function()
                 ui.tabBar("tachoValue", function()
@@ -754,6 +807,10 @@ local function Tacho()
                         self.settings.value.background.width = ui.slider("##width", self.settings.value.background.width,
                             1, 16,
                             'Width: %.0fpx')
+                        self.settings.value.background.offset = ui.slider("##offset",
+                            self.settings.value.background.offset,
+                            -self.settings.radius, self.settings.radius,
+                            'Offset: %.0fpx')
                         ui.treeNode("Pins###pinsBackground",
                             function()
                                 self.settings.value.background.pinLengths[1] = ui.slider("##pin1",
@@ -802,6 +859,10 @@ local function Tacho()
                             self.settings.value.gradient.width,
                             1, self.settings.radius,
                             'Width: %.0fpx')
+                        self.settings.value.gradient.offset = ui.slider("##offset", self.settings.value.gradient
+                            .offset,
+                            -self.settings.radius, self.settings.radius,
+                            'Offset: %.0fpx')
                         if widthChanged then
                             self.gradientCanvas = draw.RadialGradient(
                                 self.settings.radius,
@@ -839,6 +900,10 @@ local function Tacho()
                                 ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
                         ui.sameLine()
                         ui.text("Color (click)")
+
+                        self.settings.redline.soft.rpms = ui.slider("##RPMs", self.settings.redline.soft.rpms / 1000,
+                            0, FocusedCar.rpmLimiter / 1000,
+                            'RPMs: %.1fk rpm') * 1000
                         ui.treeNode("Pins",
                             function()
                                 self.settings.redline.soft.pinLengths[1] = ui.slider("##pin1",
@@ -921,6 +986,17 @@ local function Tacho()
                             'Width: %.0fpx')
                         self.settings.boost.offset = ui.slider("##offset", self.settings.boost.offset, -48, 48,
                             'Offset: %.0fpx')
+                        ui.treeNode("Pins",
+                            function()
+                                self.settings.boost.pinLengths[1] = ui.slider("##pin1",
+                                    self.settings.boost.pinLengths[1],
+                                    -self.settings.radius, self.settings.radius,
+                                    'Begin pin: %.0fpx')
+                                self.settings.boost.pinLengths[2] = ui.slider("##pin2",
+                                    self.settings.boost.pinLengths[2],
+                                    -self.settings.radius, self.settings.radius,
+                                    'End pin: %.0fpx')
+                            end)
                     end)
                     ui.tabItem("Fuel", function()
                         if ui.checkbox("Enabled", self.settings.fuel.enabled) then
@@ -934,6 +1010,17 @@ local function Tacho()
                             'Width: %.0fpx')
                         self.settings.fuel.offset = ui.slider("##offset", self.settings.fuel.offset, -48, 48,
                             'Offset: %.0fpx')
+                        ui.treeNode("Pins",
+                            function()
+                                self.settings.fuel.pinLengths[1] = ui.slider("##pin1",
+                                    self.settings.fuel.pinLengths[1],
+                                    -self.settings.radius, self.settings.radius,
+                                    'Begin pin: %.0fpx')
+                                self.settings.fuel.pinLengths[2] = ui.slider("##pin2",
+                                    self.settings.fuel.pinLengths[2],
+                                    -self.settings.radius, self.settings.radius,
+                                    'End pin: %.0fpx')
+                            end)
                     end)
                 end)
             end)

@@ -1,49 +1,65 @@
 # Crystal Gauges V2
 
-A simple Assetto Corsa gauge pack inspired by No Hesi tacho gauge
-Rewritten for better scalability and new functions such as startup animations, glow, better gradients and headlight state dependant brightness
+An Assetto Corsa ui apps pack inspired by No Hesi's tacho gauge.<br>
+Rewritten for better scalability and new ideas.
 
 > No settings options are currently available ingame
 
+> [Get me to the installation...](https://github.com/Afterro/Crystal-Gauges-v2/#Installation)
+
 # Previews
-> S15 Silvia by [Jugee8](https://jugee8.gumroad.com/)
-  <img width="960" height="540" alt="nightrunning" src="https://github.com/user-attachments/assets/4e6e31e7-3931-4641-b3bd-d195f929e573" />
+> [Abflug S900 (JZA80) by Gentle Mind Performance](https://remcojza80.gumroad.com/l/GMP-S900V2)
+<img width="960" height="540" alt="acs_cVJL2UdsQ5" src="https://github.com/user-attachments/assets/279092be-8dfc-4519-a774-a08d21459a6e" />
+<img width="960" height="540" alt="acs_o97GaB34so" src="https://github.com/user-attachments/assets/d23d55e2-e778-4fe3-971b-43f21c033384" />
+  <img width="960" height="540" alt="acs_tXAKKjGmkY" src="https://github.com/user-attachments/assets/ca7529da-a575-451c-abfd-bfa4367e19dd" />
+
   <details>
   <summary>Light dependant transparency</summary>
       Night - Lights off
-    <img width="960" height="540" alt="night" src="https://github.com/user-attachments/assets/7dbb8eaa-e818-470c-bb1e-083a2f516d92" /> <br>
+    <img width="960" height="540" alt="acs_FKtbuzyLjI" src="https://github.com/user-attachments/assets/b7f02023-3583-47e8-9402-aaae1745f581" />
+    <br>
+    <br>
       Night - lights on
-    <img width="960" height="540" alt="night-lights" src="https://github.com/user-attachments/assets/3d1ad4f0-c6cb-4e9d-be0c-e84800d7bc4e" /> <br>
+      <img width="960" height="540" alt="acs_XRtfCJ2J2A" src="https://github.com/user-attachments/assets/6f068b27-2568-4ff1-9d2f-bfdbe5f83fd5" />
+    <br>
+    <br>
+      Evening - Lights off
+      <img width="960" height="540" alt="acs_7ZGVsz0tWx" src="https://github.com/user-attachments/assets/b30e7445-cfda-4f20-a708-dae61759ad42" />
+    <br>
+    <br>
       Day - Lights off
-    <img width="1280" height="720" alt="day" src="https://github.com/user-attachments/assets/89b87d4a-4af7-4e7e-91bf-ac5300bdd7bc" />
+      <img width="960" height="540" alt="acs_jeSMjIdWoi" src="https://github.com/user-attachments/assets/60c3aaab-52e6-4789-a796-f75a09f93365" />
+    <br>
+    <br>
+      Day - Lights on
+      <img width="960" height="540" alt="acs_ZLlpV0a9if" src="https://github.com/user-attachments/assets/e3c30a14-2560-4e0e-bb49-4c7e613b2880" />
+    <br>
+    <br>
   </details>
   <details>
   <summary>Instruments</summary>
-    <img width="1280" height="720" alt="instruments" src="https://github.com/user-attachments/assets/dbfbcbfe-31d9-44e1-b5fc-60ac1c7ff5fc" />
+    <img width="960" height="540" alt="acs_gs5QCs8ia8" src="https://github.com/user-attachments/assets/1193733d-ff06-4458-9f52-55bb433d4fc1" />
       Handbrake, indicators, high beams, low fuel
   </details>
 
 # Future plans
 
-> Even though an app is done, doesn't mean it won't be updated. If I come up with something cool, I'll add it.
-
 - Tachometer **(Done)**
-- Minimap **(Done)**
-- Media player ***(WIP)***
+- Minimap **(Done, needs a restyle)**
+- Media player ***(Done, has issues)***
 - Instruments - Headlights, indicators, wipers etc. ***(Currently partially in tacho)***
-- Boost gauge - Pretty much reskinned tacho
-- Fuel gauge - Same as boost
-- Inputs - Pedals, wheel, gear changes, FFB,  *also with a graph of past inputs*
+- Boost gauge - As a separate app
+- Fuel gauge - As a separate app
+- Inputs - **(Implemented, not entirely happy with it yet)**
 - Lap times and delta bar
 - Tyre telemetry
 - G-Force meter
 - Settings *duh...*
-- and probably something else...
 
-All apps will include headlight state and time dependant transparency, so you don't drive with your lights off.
-I'm also trying to implement startup animations, but that may be too much complexity to be worth it for more advanced animations. *Or maybe I just need to code smarter*
+All future and current apps will include headlight state and time dependant transparency, so you don't drive with your lights off. <br>
+I'm also exploring different startup animation styles.
 
-Will I do all that? Maybe
+If you found a bug or have a feature idea, please open an issue on the projects page.
 
 # Installation
 

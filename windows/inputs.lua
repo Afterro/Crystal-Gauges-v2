@@ -80,12 +80,16 @@ local function Inputs()
         end
     end
 
-    local function DrawPedalInput(value, p1, size, fullPressedHeight, color)
+    local function DrawPedalInput(value, p1, size, fullPressedHeight, rounding, color)
         local pedalP1 = p1 + vec2(0, fullPressedHeight)
 
-        ui.drawRectFilled(p1, p1 + vec2(size.x, fullPressedHeight - 1), self.settings.backgroundColor)
+        ui.drawRectFilled(p1, p1 + vec2(size.x, fullPressedHeight - 1), self.settings.backgroundColor,
+            rounding,
+            ui.CornerFlags.Top)
         if value >= 1 then
-            ui.drawRectFilled(p1, p1 + vec2(size.x, fullPressedHeight - 1), color)
+            ui.drawRectFilled(p1, p1 + vec2(size.x, fullPressedHeight - 1), color,
+                rounding,
+                ui.CornerFlags.Top)
         end
 
         ui.drawRectFilled(pedalP1, p1 + size, self.settings.backgroundColor)
@@ -118,7 +122,8 @@ local function Inputs()
         -- DrawTelemetry(ffb, p1, p2, rgbm.colors.gray)
 
         local pedalWidth = 8
-        local fullPressedHeight = 3
+        local fullPressedHeight = 4
+        local rounding = 5
         local offset = 1
         local pedalPos = vec2(windowCenter.x * 2 - self.settings.inputsWidth + padding + offset, padding)
 
@@ -128,6 +133,7 @@ local function Inputs()
             pedalPos,
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
+            rounding,
             rgbm.colors.cyan
         )
 
@@ -138,6 +144,7 @@ local function Inputs()
             pedalPos + vec2(pedalWidth + offset, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
+            rounding,
             brakeColor
         )
         local gasColor = rgbm.colors.lime
@@ -147,6 +154,7 @@ local function Inputs()
             pedalPos + vec2(pedalWidth * 2 + offset * 2, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
+            rounding,
             gasColor
         )
         DrawPedalInput(
@@ -154,6 +162,7 @@ local function Inputs()
             pedalPos + vec2(pedalWidth * 3 + offset * 3, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
+            rounding,
             rgbm.colors.yellow
         )
 
@@ -166,6 +175,7 @@ local function Inputs()
             pedalPos + vec2(pedalWidth * 4 + offset * 4, 0),
             vec2(pedalWidth, windowCenter.y * 2 - padding * 2),
             fullPressedHeight,
+            rounding,
             ffbColor
         )
 
@@ -180,6 +190,14 @@ local function Inputs()
             wheelColor = rgbm(1, 0, 0, 1)
         end
         ui.drawCircle(wheelPos, wheelRadius, self.settings.backgroundColor, 64, wheelIndicatorThickness)
+
+        ui.pathArcTo(
+            wheelPos,
+            wheelRadius + 2,
+            math.rad(-90),
+            math.rad(steer), 32)
+        ui.pathStroke(wheelColor, false, wheelIndicatorThickness / 4)
+
         ui.pathArcTo(wheelPos, wheelRadius, math.rad(-wheelPosIndicatorLen / 2 + steer),
             math.rad(wheelPosIndicatorLen / 2 + steer), 32)
         ui.pathStroke(wheelColor, false, wheelIndicatorThickness)

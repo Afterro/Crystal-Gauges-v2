@@ -85,19 +85,37 @@ local function Tacho()
         },
         boost = {
             enabled = true,
+            color = rgbm(1, 1, 1, 1),
+            negativeBoostWarning = true,
+            negativeBoostWarningColor = rgbm(1, 0, 0, 1),
             begin = -45 / 2,
             span = -45,
-            offset = -3 / 2,
+            offset = 3 / 2,
             width = 3,
-            pinLengths = { -3, 0 }
+            pinLengths = { -3, 0 },
+            background = {
+                enabled = true,
+                color = rgbm(0, 0, 0, .25),
+                pinLengths = { 0, 0 },
+                width = 3
+            },
         },
         fuel = {
             enabled = true,
+            color = rgbm(1, 1, 1, 1),
+            lowColor = rgbm(1, 1, 0, 1),
+            lowThreshold = .25,
             begin = 45,
             span = 45,
             offset = 10,
             width = 3,
-            pinLengths = { -3, 0 }
+            pinLengths = { -3, 0 },
+            background = {
+                enabled = true,
+                color = rgbm(0, 0, 0, .25),
+                pinLengths = { -3, 0 },
+                width = 3
+            },
         }
     }
 
@@ -116,6 +134,8 @@ local function Tacho()
 
     self.revNumbersCanvasScale = 2
     self.revNumbersCanvas = nil
+    self.fuelBackgroundArc = nil
+    self.boostBackgroundArc = nil
 
 
     local function DrawSpeedAndGear()
@@ -175,48 +195,6 @@ local function Tacho()
             windowCenter - badgeSize / 2,
             windowCenter + badgeSize / 2,
             rgbm(1, 1, 1, startupStages[2] - startupStages[4]))
-    end
-
-    ---comment
-    ---@param updateSize? boolean
-    local function UpdateRevNumsCanvas(updateSize)
-        if updateSize == nil then updateSize = false end
-        if self.revNumbersCanvas == nil or updateSize then
-            self.revNumbersCanvas = ui.ExtraCanvas(windowSize * self.revNumbersCanvasScale)
-        end
-        self.revNumbersCanvas:clear()
-        self.revNumbersCanvas:update(function(dt)
-            ui.pushDWriteFont(
-                ui.DWriteFont("Comfortaa Light", "assets/fonts/Comfortaa-VariableFont_wght.ttf")
-                :weight(600)
-                :style(ui.DWriteFont.Style.Italic)
-            )
-
-            local step = 1
-            if gaugeMaxDisplayValue % 10 == 0 then
-                step = gaugeMaxDisplayValue / 10
-            end
-
-            for i = 0, gaugeMaxDisplayValue, step do
-                local pos = vec2(
-                        math.cos(math.rad(90 + self.settings.valueRange.begin +
-                            (self.settings.valueRange.span / gaugeMaxDisplayValue) *
-                            i)),
-                        math.sin(math.rad(90 + self.settings.valueRange.begin +
-                            (self.settings.valueRange.span / gaugeMaxDisplayValue) *
-                            i))
-                    ) * (self.settings.radius - self.settings.revNumbers.offset) * self.revNumbersCanvasScale +
-                    windowCenter * self.revNumbersCanvasScale
-
-                draw.DrawText(pos, stringify(i), self.settings.revNumbers.size * self.revNumbersCanvasScale,
-                    self.settings.revNumbers.color)
-            end
-
-            ui.popDWriteFont()
-        end)
-
-        self.revNumbersCanvas:setName("Rev Numbers" ..
-            " (" .. math.round(self.revNumbersCanvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
     end
 
     -- TODO:
@@ -382,11 +360,24 @@ local function Tacho()
         ui.popDWriteFont()
     end
 
+    local function UpdateBoostCanvas()
+        self.boostBackgroundArc = draw.CreateExtraCanvas(windowSize * 2, "Boost background arc", function()
+            self.boostBackgroundArc = draw.DrawArc(
+                windowCenter * 2,
+                self.settings.boost.begin,
+                self.settings.boost.span,
+                (self.settings.radius + self.settings.boost.offset) * 2,
+                { self.settings.boost.background.pinLengths[1] * 2, self.settings.boost.background.pinLengths[2] * 2 },
+                self.settings.boost.background.width * 2,
+                rgbm(1, 1, 1, 1)
+            )
+        end)
+    end
+
     local function DrawBoost()
         if FocusedCar.turboCount < 1 then return end
         local boostBegin = self.settings.boost.begin
         local boostSpan = self.settings.boost.span
-        local radius = (self.settings.radius + self.settings.boost.offset) * startupStages[1]
 
         local currentBoost = FocusedCar.turboBoost
         if currentBoost > maxBoost then maxBoost = currentBoost end
@@ -394,29 +385,53 @@ local function Tacho()
         if math.abs(currentBoost) < .00001 then currentBoost = 0 end
         local totalBoostRange = maxBoost + math.abs(minBoost)
 
-        -- Background
-        draw.DrawArc(
-            windowCenter,
-            boostBegin,
-            boostSpan * startupStages[4],
-            radius,
-            { 0, 0 },
-            self.settings.boost.width,
-            self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
-        )
-
         ac.debug("boost", { current = currentBoost, min = minBoost, max = maxBoost })
+
+        -- Background
+        if self.boostBackgroundArc == nil then
+            UpdateBoostCanvas()
+        end
+
+        ui.beginPremultipliedAlphaTexture()
+        ui.beginTextureShade(self.boostBackgroundArc)
+        ui.drawRectFilled(0, windowSize, self.settings.boost.background.color * startupStages[2])
+        ui.endTextureShade(0, windowSize)
+        ui.endPremultipliedAlphaTexture()
+
+        local boostColor = self.settings.value.color
+        if self.settings.boost.negativeBoostWarning and currentBoost < 0 then
+            boostColor = draw.LerpToColor(boostColor, self.settings.boost.negativeBoostWarningColor,
+                currentBoost / minBoost)
+        end
 
         -- Value Needle
         draw.DrawArc(
             windowCenter,
             boostBegin + boostSpan * (math.abs(minBoost) / totalBoostRange),
             boostSpan * (currentBoost / totalBoostRange) * startupStages[4],
-            radius,
+            (self.settings.radius + self.settings.boost.offset),
             self.settings.boost.pinLengths,
             self.settings.boost.width,
-            self.settings.value.color * math.clamp(Globals.lightBrightness, .25, 1) *
+            boostColor * math.clamp(Globals.lightBrightness, .25, 1) *
             rgbm(1, 1, 1, startupStages[3])
+        )
+    end
+
+    local function UpdateFuelCanvas()
+        self.fuelBackgroundArc = draw.CreateExtraCanvas(
+            windowSize,
+            "Fuel background arc",
+            function()
+                draw.DrawArc(
+                    windowCenter,
+                    self.settings.fuel.begin,
+                    self.settings.fuel.span,
+                    self.settings.radius + self.settings.fuel.offset,
+                    self.settings.fuel.pinLengths,
+                    self.settings.fuel.width,
+                    rgbm(1, 1, 1, 1),
+                    true)
+            end
         )
     end
 
@@ -427,19 +442,19 @@ local function Tacho()
         local fuelRatio = FocusedCar.fuel / FocusedCar.maxFuel
 
         -- Background
-        draw.DrawArc(
-            windowCenter,
-            fuelBegin,
-            fuelSpan * startupStages[4],
-            radius,
-            self.settings.fuel.pinLengths,
-            self.settings.fuel.width,
-            self.settings.value.background.color * rgbm(1, 1, 1, startupStages[1])
-        )
+        if self.fuelBackgroundArc == nil then
+            UpdateFuelCanvas()
+        end
 
-        local fuelColor = self.settings.value.color
-        if FocusedCar.fuel / FocusedCar.maxFuel <= .15 then
-            fuelColor = rgbm(1, 1, 0, 1)
+        ui.beginPremultipliedAlphaTexture()
+        ui.beginTextureShade(self.fuelBackgroundArc)
+        ui.drawRectFilled(0, windowSize, self.settings.fuel.background.color * rgbm(1, 1, 1, startupStages[2]))
+        ui.endTextureShade(0, windowSize)
+        ui.endPremultipliedAlphaTexture()
+
+        local fuelColor = self.settings.fuel.color
+        if FocusedCar.fuel / FocusedCar.maxFuel <= self.settings.fuel.lowThreshold then
+            fuelColor = self.settings.fuel.lowColor
         end
         -- Value Needle
         draw.DrawArc(
@@ -458,7 +473,8 @@ local function Tacho()
         if not self.settings.revMatchPoints then
             return
         end
-        local displayRange = 5000
+
+        local displayRange = 2500
 
         local pos = vec2()
         local perfectRPM = 0
@@ -543,6 +559,39 @@ local function Tacho()
         ui.pathStroke(color, false, self.settings.value.width)
         ui.endTextureShade(windowCenter - self.settings.radius, windowCenter + self.settings.radius)
         ui.endPremultipliedAlphaTexture()
+    end
+
+    local function UpdateRevNumsCanvas()
+        self.revNumbersCanvas = draw.CreateExtraCanvas(windowSize * self.revNumbersCanvasScale, "Rev Numbers",
+            function()
+                ui.pushDWriteFont(
+                    ui.DWriteFont("Comfortaa Light", "assets/fonts/Comfortaa-VariableFont_wght.ttf")
+                    :weight(600)
+                    :style(ui.DWriteFont.Style.Italic)
+                )
+
+                local step = 1
+                if gaugeMaxDisplayValue % 10 == 0 then
+                    step = gaugeMaxDisplayValue / 10
+                end
+
+                for i = 0, gaugeMaxDisplayValue, step do
+                    local pos = vec2(
+                            math.cos(math.rad(90 + self.settings.valueRange.begin +
+                                (self.settings.valueRange.span / gaugeMaxDisplayValue) *
+                                i)),
+                            math.sin(math.rad(90 + self.settings.valueRange.begin +
+                                (self.settings.valueRange.span / gaugeMaxDisplayValue) *
+                                i))
+                        ) * (self.settings.radius - self.settings.revNumbers.offset) * self.revNumbersCanvasScale +
+                        windowCenter * self.revNumbersCanvasScale
+
+                    draw.DrawText(pos, stringify(i), self.settings.revNumbers.size * self.revNumbersCanvasScale,
+                        self.settings.revNumbers.color)
+                end
+
+                ui.popDWriteFont()
+            end)
     end
 
     local function DrawGauge()
@@ -643,11 +692,11 @@ local function Tacho()
             ui.endPremultipliedAlphaTexture()
         end
 
-        if self.revNumbersCanvas == nil then
-            UpdateRevNumsCanvas()
-        end
 
         if self.settings.revNumbers.enabled then
+            if self.revNumbersCanvas == nil then
+                UpdateRevNumsCanvas()
+            end
             ui.beginPremultipliedAlphaTexture()
             ui.beginTextureShade(self.revNumbersCanvas)
             ui.drawRectFilled(0, windowSize, self.settings.revNumbers.color * startupStages[3] * Globals.lightBrightness)
@@ -673,6 +722,9 @@ local function Tacho()
 
         currentRPM = FocusedCar.rpm
         gaugeValueRatio = currentRPM / maxValue
+        -- if draw.startup.calibratingStage < 4 then
+        --     gaugeValueRatio = draw.startup.calibratingMod
+        -- end
         softLimitRatio = (currentRPM - FocusedCar.rpmLimiter + self.settings.redline.soft.rpms) /
             self.settings.redline.soft.rpms
         softLimitRatio = math.clamp(softLimitRatio, 0, 1)
@@ -686,8 +738,6 @@ local function Tacho()
             Globals.draw.startup.startupModifiers[4],
             Globals.draw.startup.startupModifiers[5]
         }
-
-        ac.debug("Stages", startupStages)
 
         if not self.settings.frostedBackground then
             ui.forceSimplifiedComposition(true) -- Gets rid of the blurry background
@@ -722,7 +772,7 @@ local function Tacho()
                 local changed = false
                 self.settings.radius = ui.slider("##radius", self.settings.radius, 64, 256, 'Radius: %.0fpx')
                 if ui.itemEdited() then
-                    UpdateRevNumsCanvas(true)
+                    UpdateRevNumsCanvas()
                 end
                 ui.newLine()
                 self.settings.valueRange.begin = ui.slider("##from", self.settings.valueRange.begin, -180, 180,
@@ -750,6 +800,11 @@ local function Tacho()
                 if ui.checkbox("Frosted background", self.settings.frostedBackground) then
                     self.settings.frostedBackground = not self.settings.frostedBackground
                 end
+                if (ui.itemHovered()) then
+                    ui.tooltip(function()
+                        ui.text("Can cause the gradient to look rather bad")
+                    end)
+                end
                 if ui.checkbox("Classic look", self.settings.classicLook) then
                     self.settings.classicLook = not self.settings.classicLook
                 end
@@ -763,7 +818,7 @@ local function Tacho()
                 end
                 if (ui.itemHovered()) then
                     ui.tooltip(function()
-                        ui.text("Customization in future updates ()")
+                        ui.text("Customization in future updates")
                     end)
                 end
             end)
@@ -956,19 +1011,21 @@ local function Tacho()
                 if ui.checkbox("Enabled", self.settings.revNumbers.enabled) then
                     self.settings.revNumbers.enabled = not self.settings.revNumbers.enabled
                 end
+                local any_changed;
+                local changed
                 ui.colorButton("Color", self.settings.revNumbers.color,
                     bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
                         ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
                 ui.sameLine()
                 ui.text("Color (click)")
-                self.settings.revNumbers.size = ui.slider("##size", self.settings.revNumbers.size, 1, 48,
+                self.settings.revNumbers.size, changed = ui.slider("##size", self.settings.revNumbers.size, 1, 48,
                     'Size: %.0fpx')
-                if ui.itemEdited() then
-                    UpdateRevNumsCanvas()
-                end
-                self.settings.revNumbers.offset = ui.slider("##offset", self.settings.revNumbers.offset, -48, 48,
+                any_changed = any_changed or changed
+                self.settings.revNumbers.offset, changed = ui.slider("##offset", self.settings.revNumbers.offset, -48, 48,
                     'Offset: %.0fpx')
-                if ui.itemEdited() then
+                any_changed = any_changed or changed
+
+                if any_changed then
                     UpdateRevNumsCanvas()
                 end
             end)
@@ -978,38 +1035,92 @@ local function Tacho()
                         if ui.checkbox("Enabled", self.settings.boost.enabled) then
                             self.settings.boost.enabled = not self.settings.boost.enabled
                         end
-                        self.settings.boost.begin = ui.slider("##begin", self.settings.boost.begin, -360, 360,
+
+                        ui.colorButton("Color", self.settings.boost.color,
+                            bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                        ui.sameLine()
+                        ui.text("Color (click)")
+                        ui.newLine()
+
+                        if ui.checkbox("negative boost warning", self.settings.boost.negativeBoostWarning) then
+                            self.settings.boost.negativeBoostWarning = not self.settings.boost.negativeBoostWarning
+                        end
+                        if (ui.itemHovered()) then
+                            ui.tooltip(function()
+                                ui.text("Available on a handful of cars (ex. WDT Enjoy S13)")
+                            end)
+                        end
+                        if self.settings.boost.negativeBoostWarning then
+                            ui.colorButton("Negative boost color", self.settings.boost.negativeBoostWarningColor,
+                                bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                    ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                            ui.sameLine()
+                            ui.text("Negative boost color (click)")
+                        end
+                        ui.newLine()
+                        local any_changed;
+                        local changed
+                        self.settings.boost.begin, changed = ui.slider("##begin", self.settings.boost.begin, -360, 360,
                             'Begin: %.0fdeg')
-                        self.settings.boost.span = ui.slider("##span", self.settings.boost.span, -360, 360,
+                        any_changed = any_changed or changed
+                        self.settings.boost.span, changed = ui.slider("##span", self.settings.boost.span, -360, 360,
                             'Span: %.0fdeg')
-                        self.settings.boost.width = ui.slider("##width", self.settings.boost.width, 1, 32,
+                        any_changed = any_changed or changed
+                        self.settings.boost.width, changed = ui.slider("##width", self.settings.boost.width, 1, 32,
                             'Width: %.0fpx')
-                        self.settings.boost.offset = ui.slider("##offset", self.settings.boost.offset, -48, 48,
+                        any_changed = any_changed or changed
+                        self.settings.boost.offset, changed = ui.slider("##offset", self.settings.boost.offset, -48, 48,
                             'Offset: %.0fpx')
+                        any_changed = any_changed or changed
                         ui.treeNode("Pins",
                             function()
-                                self.settings.boost.pinLengths[1] = ui.slider("##pin1",
+                                self.settings.boost.pinLengths[1], changed = ui.slider("##pin1",
                                     self.settings.boost.pinLengths[1],
                                     -self.settings.radius, self.settings.radius,
                                     'Begin pin: %.0fpx')
-                                self.settings.boost.pinLengths[2] = ui.slider("##pin2",
+                                self.settings.boost.pinLengths[2], changed = ui.slider("##pin2",
                                     self.settings.boost.pinLengths[2],
                                     -self.settings.radius, self.settings.radius,
                                     'End pin: %.0fpx')
                             end)
+                        if any_changed then UpdateBoostCanvas() end
                     end)
                     ui.tabItem("Fuel", function()
                         if ui.checkbox("Enabled", self.settings.fuel.enabled) then
                             self.settings.fuel.enabled = not self.settings.fuel.enabled
                         end
-                        self.settings.fuel.begin = ui.slider("##begin", self.settings.fuel.begin, -360, 360,
+                        ui.colorButton("Color", self.settings.fuel.color,
+                            bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                        ui.sameLine()
+                        ui.text("Color (click)")
+                        ui.newLine()
+
+                        self.settings.fuel.lowThreshold = ui.slider("##lowThreshold",
+                            self.settings.fuel.lowThreshold * 100, 0,
+                            100,
+                            'Low fuel threshold: %.0f%%') / 100
+                        ui.colorButton("Fuel low color", self.settings.fuel.lowColor,
+                            bit.bor(ui.ColorPickerFlags.PickerHueBar, ui.ColorPickerFlags.AlphaPreviewHalf,
+                                ui.ColorPickerFlags.Float, ui.ColorPickerFlags.AlphaBar))
+                        ui.sameLine()
+                        ui.text("Fuel low color (click)")
+                        ui.newLine()
+                        local any_changed;
+                        local changed
+                        self.settings.fuel.begin, changed = ui.slider("##begin", self.settings.fuel.begin, -360, 360,
                             'Begin: %.0fdeg')
-                        self.settings.fuel.span = ui.slider("##span", self.settings.fuel.span, -360, 360,
+                        any_changed = any_changed or changed
+                        self.settings.fuel.span, changed = ui.slider("##span", self.settings.fuel.span, -360, 360,
                             'Span: %.0fdeg')
-                        self.settings.fuel.width = ui.slider("##width", self.settings.fuel.width, 1, 32,
+                        any_changed = any_changed or changed
+                        self.settings.fuel.width, changed = ui.slider("##width", self.settings.fuel.width, 1, 32,
                             'Width: %.0fpx')
-                        self.settings.fuel.offset = ui.slider("##offset", self.settings.fuel.offset, -48, 48,
+                        any_changed = any_changed or changed
+                        self.settings.fuel.offset, changed = ui.slider("##offset", self.settings.fuel.offset, -48, 48,
                             'Offset: %.0fpx')
+                        any_changed = any_changed or changed
                         ui.treeNode("Pins",
                             function()
                                 self.settings.fuel.pinLengths[1] = ui.slider("##pin1",
@@ -1021,10 +1132,20 @@ local function Tacho()
                                     -self.settings.radius, self.settings.radius,
                                     'End pin: %.0fpx')
                             end)
+                        if any_changed then UpdateFuelCanvas() end
                     end)
                 end)
             end)
         end)
+        if ui.button("Reload apps") then
+            ac.restartApp()
+        end
+
+        if (ui.itemHovered()) then
+            ui.tooltip(function()
+                ui.text("Useful if rev numbers fail to load (fix someday)")
+            end)
+        end
     end
 
     return self

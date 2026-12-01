@@ -23,6 +23,11 @@ local function Utils()
         local draw = {}
 
         draw.startup = {
+            -- calibratingTime = 1,
+            -- calibratingWait = 2,
+            -- calibratingCurrentTime = -1,
+            -- calibratingStage = 0, -- 0-delayed, 1-calibrate1, 2-wait, 3-calibrate2, 4-finished
+            -- calibratingMod = 0,
             -- Startup animation
             ongoing = true,
             -- Duration for startup stages
@@ -40,6 +45,33 @@ local function Utils()
         function draw._handleStartup(dt)
             -- If player is in setup screen
             if Sim.cameraMode == ac.CameraMode.Start then return end
+
+            -- if draw.startup.calibratingStage < 4 then
+            --     draw.startup.calibratingCurrentTime = draw.startup.calibratingCurrentTime + dt
+            --     if draw.startup.calibratingStage == 0 then
+            --         if draw.startup.calibratingCurrentTime >= 0 then
+            --             draw.startup.calibratingCurrentTime = 0
+            --             draw.startup.calibratingStage = 1
+            --         end
+            --     elseif draw.startup.calibratingStage == 1 then
+            --         draw.startup.calibratingMod = draw.startup.calibratingCurrentTime / draw.startup.calibratingTime
+            --         if draw.startup.calibratingCurrentTime / draw.startup.calibratingTime >= 1 then
+            --             draw.startup.calibratingCurrentTime = 0
+            --             draw.startup.calibratingStage = 2
+            --         end
+            --     elseif draw.startup.calibratingStage == 2 then
+            --         if draw.startup.calibratingCurrentTime / draw.startup.calibratingWait >= 1 then
+            --             draw.startup.calibratingCurrentTime = 0
+            --             draw.startup.calibratingStage = 3
+            --         end
+            --     elseif draw.startup.calibratingStage == 3 then
+            --         draw.startup.calibratingMod = 1 - draw.startup.calibratingCurrentTime / draw.startup.calibratingTime
+            --         if draw.startup.calibratingCurrentTime / draw.startup.calibratingTime >= 1 then
+            --             draw.startup.calibratingCurrentTime = 0
+            --             draw.startup.calibratingStage = 4
+            --         end
+            --     end
+            -- end
 
             if draw.startup.startupStage <= #draw.startup.startupModifiers and draw.startup.startupCurrentTime > 0 then
                 draw.startup.startupCurrentTime = draw.startup.startupCurrentTime - dt
@@ -349,6 +381,27 @@ local function Utils()
         end
 
         ---comment
+        ---@param resolution vec2|number
+        ---@param name string
+        ---@param callback fun()
+        function draw.CreateExtraCanvas(resolution, name, callback)
+            local canvas = ui.ExtraCanvas(
+                resolution,
+                4,
+                render.AntialiasingMode.None
+            )
+            canvas:update(function(dt)
+                callback()
+            end)
+
+            if name ~= nil then
+                canvas:setName(name ..
+                    " (" .. math.round(canvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
+            end
+            return canvas
+        end
+
+        ---comment
         ---@param c1 rgbm
         ---@param c2 rgbm
         ---@param mix number
@@ -373,6 +426,9 @@ local function Utils()
 
     function self.update(dt)
         self.draw._handleStartup(dt)
+
+        ac.debug("Starup stages", self.draw.startup.startupModifiers)
+        -- ac.debug("Calibration stage", self.draw.startup.calibratingStage)
 
         local sunAngle = ac.getSunAngle()
         ac.debug("Sun Angle", sunAngle)

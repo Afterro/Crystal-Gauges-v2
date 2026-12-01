@@ -162,6 +162,7 @@ local function Minimap()
     end
 
     function self.window(dt)
+        ui.forceSimplifiedComposition(true)
         local windowCenter = ui.windowSize() / 2
 
         if mapFinalCanvas == nil then
@@ -173,27 +174,24 @@ local function Minimap()
         mapFinalCanvas:setName("Minimap final" ..
             " (" .. math.round(mapFinalCanvas:memoryFootprint() / 1024 / 1024, 0) .. "MB)")
 
-        Globals.draw.RectBackground(
-            4,
-            windowCenter * 2 - 4,
-            rgbm(0, 0, 0, .25),
-            5
+        Globals.draw.RoundBackground(
+            windowCenter,
+            windowCenter.x - 1,
+            rgbm(0, 0, 0, .25)
         )
-        ui.drawRect(
-            2,
-            windowCenter * 2 - 2,
-            rgbm(0, 0, 0, .125),
-            5,
-            ui.CornerFlags.All,
-            4
+        ui.drawCircle(
+            windowCenter,
+            windowCenter.x,
+            rgbm(0, 0, 0, .25),
+            Globals.numSegments,
+            2
         )
 
         ui.beginTextureShade(mapFinalCanvas)
-        ui.drawRectFilled(
-            4,
-            windowCenter * 2 - 4,
-            rgbm(1, 1, 1, 1) * Globals.lightBrightness,
-            5
+        Globals.draw.RoundBackground(
+            windowCenter,
+            windowCenter.x - 2,
+            rgbm(1, 1, 1, 1) * Globals.lightBrightness
         )
         ui.endTextureShade(0, windowCenter * 2)
 

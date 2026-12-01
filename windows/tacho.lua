@@ -259,18 +259,21 @@ local function Tacho()
 
         -- Fuel indicator
         local lightsPos = draw.GetPosRadial(14, indicatorsRadius * math.clamp(startupStages[5] + .75, 0, 1))
-        local fuelColor = rgbm(1, 1, 0, .75 * startupStages[5])
+        local fuelColor = self.settings.fuel.color
+        if FocusedCar.fuel / FocusedCar.maxFuel <= self.settings.fuel.lowThreshold then
+            fuelColor = self.settings.fuel.lowColor
+        end
 
         ui.drawCircleFilled(
             windowCenter + lightsPos,
             indicatorsSize,
             backgroundColor
         )
-        if FocusedCar.fuel / FocusedCar.maxFuel <= .15 then
+        if FocusedCar.fuel / FocusedCar.maxFuel <= self.settings.fuel.lowThreshold then
             ui.drawCircleFilled(
                 windowCenter + lightsPos,
                 indicatorsSize,
-                fuelColor
+                fuelColor * rgbm(1, 1, 1, startupStages[5])
             )
         end
 

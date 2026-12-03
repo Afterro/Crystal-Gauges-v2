@@ -3,7 +3,7 @@
 An Assetto Corsa ui apps pack inspired by No Hesi's tacho gauge.<br>
 Rewritten for better scalability and new ideas.
 
-> No settings options are currently available ingame
+> Settings saving isn't currently available ingame
 
 > [Get me to the installation...](https://github.com/Afterro/Crystal-Gauges-v2/#Installation)
 

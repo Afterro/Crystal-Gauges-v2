@@ -136,17 +136,50 @@ local function Tacho()
     self.revNumbersCanvas = nil
     self.fuelBackgroundArc = nil
     self.boostBackgroundArc = nil
+    self.gearsCanvas = nil
 
+    local function GenerateGearsCanvas(width)
+        local totalGears = FocusedCar.gearCount + 2
+        local totalHeight = width * totalGears
+        self.gearsCanvas = draw.CreateExtraCanvas(vec2(width, totalHeight), "Gears Canvas",
+            function()
+                ui.pushDWriteFont(ui.DWriteFont("Varien", "assets/fonts/Varien.ttf")
+                    :weight(ui.DWriteFont.Weight.Regular)
+                )
+                for i = 0, totalGears - 1, 1 do
+                    local gear = stringify(i - 1)
+                    if i == 1 then
+                        gear = "N"
+                    else
+                        if i == 0 then gear = "R" end
+                    end
 
-    local function DrawSpeedAndGear()
+                    local gearTextSize = width
+
+                    local textSize = ui.measureDWriteText(gear, gearTextSize)
+                    local gearPos = vec2(width / 2, totalHeight - width - width * i + textSize.y / 3)
+
+                    ui.dwriteDrawText(
+                        gear,
+                        gearTextSize,
+                        gearPos - textSize / 2,
+                        rgbm(1, 1, 1, 1)
+                    )
+                end
+                ui.popDWriteFont()
+            end)
+    end
+
+    local lastGearOffset = 0
+    local function DrawSpeedAndGear(dt)
         local textColor = rgbm(1, 1, 1, Globals.lightBrightness * startupStages[4])
-        local speedSystem = "KM/H"
+        local speedUnit = "KM/H"
         if FocusedCar.prefersImperialUnits then
-            speedSystem = "MPH"
+            speedUnit = "MPH"
         end
         draw.DrawText(
             windowCenter + vec2(0, -50) * math.clamp(startupStages[4] + .75, 0, 1),
-            speedSystem,
+            speedUnit,
             9,
             textColor
         )
@@ -173,24 +206,37 @@ local function Tacho()
             Globals.numSegments
         )
 
-        local gearNum = math.round(FocusedCar.engagedGear)
-        local gear = stringify(gearNum)
         local gearPos = windowCenter + vec2(0, 26) * math.clamp(startupStages[4] + .75, 0, 1)
-        local gearTextSize = 34
-        if gearNum == 0 then
-            gear = "N"
-        else
-            if gearNum == -1 then gear = "R" end
+
+
+        local gearFontSize = 34
+        local totalGears = FocusedCar.gearCount + 2 -- Reverse and neutral
+        local targetOffset = gearFontSize * (FocusedCar.engagedGear + 1)
+        local currentOffset = math.applyLag(lastGearOffset, targetOffset, .5, dt)
+        lastGearOffset = currentOffset
+        ac.debug("dt", dt)
+
+        if self.gearsCanvas == nil then
+            GenerateGearsCanvas(gearFontSize)
         end
 
-        draw.DrawText(
-            gearPos,
-            gear,
-            gearTextSize,
-            textColor
-        )
+        ui.beginPremultipliedAlphaTexture()
+        ui.beginTextureShade(self.gearsCanvas)
 
-        local badgeSize = 92
+        ui.drawRectFilled(gearPos - gearFontSize / 2 - vec2(0, gearFontSize / 10),
+            gearPos + gearFontSize / 2 + vec2(0, gearFontSize / 10),
+            rgbm(1, 1, 1, 1) * startupStages[4])
+
+        ui.endTextureShade(
+            gearPos - gearFontSize / 2 - vec2(0, gearFontSize * (totalGears - 1)) +
+            vec2(0, currentOffset),
+            gearPos + gearFontSize / 2 +
+            vec2(0, currentOffset),
+            false)
+        ui.endPremultipliedAlphaTexture()
+
+        if ! (Globals.draw.startup.startupStage >= 2 and Globals.draw.startup.startupStage <= 4) then return end
+        local badgeSize = 72
         ui.drawImage("content/cars/" .. ac.getCarID(FocusedCar.index) .. "/ui/badge.png",
             windowCenter - badgeSize / 2,
             windowCenter + badgeSize / 2,
@@ -364,7 +410,21 @@ local function Tacho()
     end
 
     local function UpdateBoostCanvas()
-        self.boostBackgroundArc = draw.CreateExtraCanvas(windowSize * 2, "Boost background arc", function()
+        if self.boostBackgroundArc == nil then
+            self.boostBackgroundArc = draw.CreateExtraCanvas(windowSize * 2, "Boost background arc", function()
+                self.boostBackgroundArc = draw.DrawArc(
+                    windowCenter * 2,
+                    self.settings.boost.begin,
+                    self.settings.boost.span,
+                    (self.settings.radius + self.settings.boost.offset) * 2,
+                    { self.settings.boost.background.pinLengths[1] * 2, self.settings.boost.background.pinLengths[2] * 2 },
+                    self.settings.boost.background.width * 2,
+                    rgbm(1, 1, 1, 1)
+                )
+            end)
+            return -- No need to update the canvas
+        end
+        self.boostBackgroundArc:clear():update(function()
             self.boostBackgroundArc = draw.DrawArc(
                 windowCenter * 2,
                 self.settings.boost.begin,
@@ -421,21 +481,35 @@ local function Tacho()
     end
 
     local function UpdateFuelCanvas()
-        self.fuelBackgroundArc = draw.CreateExtraCanvas(
-            windowSize,
-            "Fuel background arc",
-            function()
-                draw.DrawArc(
-                    windowCenter,
-                    self.settings.fuel.begin,
-                    self.settings.fuel.span,
-                    self.settings.radius + self.settings.fuel.offset,
-                    self.settings.fuel.pinLengths,
-                    self.settings.fuel.width,
-                    rgbm(1, 1, 1, 1),
-                    true)
-            end
-        )
+        if self.fuelBackgroundArc == nil then
+            self.fuelBackgroundArc = draw.CreateExtraCanvas(
+                windowSize,
+                "Fuel background arc",
+                function()
+                    draw.DrawArc(
+                        windowCenter,
+                        self.settings.fuel.begin,
+                        self.settings.fuel.span,
+                        self.settings.radius + self.settings.fuel.offset,
+                        self.settings.fuel.pinLengths,
+                        self.settings.fuel.width,
+                        rgbm(1, 1, 1, 1),
+                        true)
+                end
+            )
+            return -- No need to update the canvas
+        end
+        self.fuelBackgroundArc:clear():update(function()
+            draw.DrawArc(
+                windowCenter,
+                self.settings.fuel.begin,
+                self.settings.fuel.span,
+                self.settings.radius + self.settings.fuel.offset,
+                self.settings.fuel.pinLengths,
+                self.settings.fuel.width,
+                rgbm(1, 1, 1, 1),
+                true)
+        end)
     end
 
     local function DrawFuel()
@@ -597,7 +671,7 @@ local function Tacho()
             end)
     end
 
-    local function DrawGauge()
+    local function DrawGauge(dt)
         draw.RoundBackground(
             windowCenter,
             self.settings.radius * startupStages[1],
@@ -607,7 +681,7 @@ local function Tacho()
             "Varien:assets/fonts/Varien.ttf;Weight=400;Style=Regular")
 
         DrawIndicators()
-        DrawSpeedAndGear()
+        DrawSpeedAndGear(dt)
         -- DrawMileage()
 
         if self.settings.boost.enabled then
@@ -757,7 +831,7 @@ local function Tacho()
             )
         end
 
-        DrawGauge()
+        DrawGauge(dt)
 
         ui.drawIcon(ui.Icons.Bulb, windowSize - 24, windowSize,
             rgbm(1, 0, 0, 1 - Globals.lightBrightness))

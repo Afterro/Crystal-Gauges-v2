@@ -341,7 +341,7 @@ local function Utils()
         ---Creates a gradient for gauges
         ---
         ---Rendered only once at startup
-        ---@param resolution vec2|number
+        ---@param resolution integer|vec2
         ---@param name? string Name for the gradient
         ---@return ui.ExtraCanvas
         function draw.VerticalGradient(
@@ -381,7 +381,7 @@ local function Utils()
         end
 
         ---comment
-        ---@param resolution vec2|number
+        ---@param resolution integer|vec2
         ---@param name string
         ---@param callback fun()
         function draw.CreateExtraCanvas(resolution, name, callback)
